@@ -27,6 +27,7 @@ dev = [
   "beautifulsoup4==4.15.0",
   "codecov==2.1.13",
   "coverage==7.17.2",
+  "curl_cffi>=0.13.0",
   "ddt==1.7.2",
   "freezegun==1.5.5",
   "internetarchive==5.12.1",

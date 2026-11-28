@@ -9,6 +9,12 @@ from service.ws_re.download_upload.base import BASE_PATH, DownloadTarget
 from service.ws_re.download_upload.double import Double
 from service.ws_re.volumes import Volumes
 
+# How to use it
+# 1. Open https://elexikon.ch/meyers/RE/XII,1_1.png in your normal browser and pass the Cloudflare check.
+# 2. In DevTools, go to Application → Cookies → elexikon.ch and copy the cf_clearance value.
+# 3. Copy your browser's exact User-Agent string (navigator.userAgent in the console).
+# 4. Run the script with both set:
+# ELEXIKON_COOKIES="cf_clearance=..." ELEXIKON_USER_AGENT="Mozilla/5.0 ..." uv run python -m service.ws_re.download_upload.single
 
 class Single(DownloadTarget):
     def __init__(self, issue: str, page: int):
@@ -52,28 +58,7 @@ class Single(DownloadTarget):
 
 
 if __name__ == "__main__":
-    volumes = Volumes()
-    # issues = [
-    #     "I A,1", "I A,2",
-    #     "II A,1", "II A,2",
-    #     "III A,1", "III A,2",
-    #     "IV A,1", "IV A,2",
-    #     "V A,1", "V A,2",
-    #     "VI A,1", "VI A,2",
-    #     "VII A,1", "VII A,2",
-    #     "VIII A,1", "VIII A,2",
-    #     "IX A,1", "IX A,2",
-    #     "X A",
-    #     "S I", "S II", "S III", "S IV", "S V",
-    #     "S VI", "S VII", "S VIII", "S IX", "S X",
-    #     "S XI", "S XII", "S XIII", "S XIV", "S XV",
-    # ]
-    issues = [
-        "XII,1",
-        "XII,2",
-    ]
-    for string in issues:
-        volume = volumes[string]
+    for volume in Volumes().all_volumes:
         if volume.start_column and volume.end_column:
             for i in range(volume.start_column, volume.end_column + 1, 2):
                 Single(issue=volume.name, page=i).get_target()
