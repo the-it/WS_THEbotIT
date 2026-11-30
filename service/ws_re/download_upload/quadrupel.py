@@ -108,9 +108,7 @@ class Quadrupel(DownloadTarget):
             if status is not None and status not in RETRY_STATUS:
                 raise RuntimeError(f"Download of {url} failed: {error}")
             last_error = error
-            delay = (response is not None and cls._retry_after(response)) or min(
-                BACKOFF_BASE * 2**attempt, BACKOFF_MAX
-            )
+            delay = (response is not None and cls._retry_after(response)) or min(BACKOFF_BASE * 2**attempt, BACKOFF_MAX)
             delay += random.uniform(0, 5)
             print(f"{url}: {error}, retry {attempt + 1}/{MAX_RETRIES} in {delay:.0f}s")
             time.sleep(delay)

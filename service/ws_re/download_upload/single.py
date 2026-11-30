@@ -16,6 +16,7 @@ from service.ws_re.volumes import Volumes
 # 4. Run the script with both set:
 # ELEXIKON_COOKIES="cf_clearance=..." ELEXIKON_USER_AGENT="Mozilla/5.0 ..." uv run python -m service.ws_re.download_upload.single
 
+
 class Single(DownloadTarget):
     def __init__(self, issue: str, page: int):
         self.issue = issue
