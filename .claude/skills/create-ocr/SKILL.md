@@ -55,7 +55,8 @@ out literally: replace `<YYYYMMDD>` with the batch date and set no shell variabl
 permission rules reject `$VAR`, globs and `&&` chains.
 
 ```
-# 1  worklist: live PetScan -> titles.txt (raw dump kept as petscan.json)
+# 1  worklist: live PetScan per column-count bucket (1-2 first, then 3-4, 5-7, …) -> titles.txt
+#    (raw dumps kept as petscan_<bucket>.json); API-filtered for Gemeinfreiheit + Stammdaten überprüfen
 .venv/bin/python .claude/skills/create-ocr/scripts/petscan_titles.py .claude_work_dir/ocr_batch_<YYYYMMDD>/titles.txt --limit 600
 # 1b open Artikelwunsch lemmas (skips "ok" / "OCR erstellt" lines); append them to titles.txt too
 .venv/bin/python .claude/skills/create-ocr/scripts/artikelwunsch_titles.py .claude_work_dir/ocr_batch_<YYYYMMDD>/priority.txt
@@ -97,11 +98,24 @@ from body parts proofread by several subagents. Each part covers a contiguous co
 
 ## Worklist & scope
 
-- **Source:** PetScan — category `RE:Unvollständig`, **minus** everything under
-  `Wikisource:Gemeinfreiheit` (depth 1) **and** `RE:Stammdaten überprüfen`, dewikisource ns 0:
-  `https://petscan.wmcloud.org/?categories=RE%3AUnvollst%C3%A4ndig&depth=1&sortby=title&language=de&negcats=Wikisource%3AGemeinfreiheit%7C1%0ARE%3AStammdaten%20%C3%BCberpr%C3%BCfen&project=wikisource&ns%5B0%5D=1&output_compatability=catscan&format=json&doit=`
-  (results at `d['*'][0]['a']['*']`, each item has `title`; ~14 000 entries as of 2026-07;
-  negcats are **newline-separated** — `%0A` in the URL — and a `|1` suffix sets that cat's depth).
+- **Source:** PetScan, one **column-count bucket** at a time — categories
+  `RE:Artikel nach Spalten <bucket>` **and** `RE:OCR möglich` (hidden maintenance cat for
+  unvollständig articles that look public-domain; newline-separated, `%0D%0A`/`%0A` in the URL),
+  dewikisource ns 0, no negcats:
+  `https://petscan.wmcloud.org/?categories=RE%3AArtikel+nach+Spalten+1-2%0ARE%3AOCR+m%C3%B6glich&depth=1&sortby=title&language=de&project=wikisource&ns%5B0%5D=1&output_compatability=catscan&format=json&doit=`
+  (results at `d['*'][0]['a']['*']`, each item has `title`). Buckets, smallest first: `1-2`,
+  `3-4`, `5-7`, `8-12`, `13-20`, `21-50`, `51-100`, `101+` (set by `Modul:RE`
+  `getColumnCountCat` from SPALTE_START/END).
+- **Bucket escalation:** `petscan_titles.py` starts at `1-2`. It drops the copyright-guard and
+  unverified-Stammdaten pages (below) *after* the query, and if fewer than `--limit` eligible
+  titles remain it moves on to the next larger bucket and appends. So a bucket with no more
+  free articles is skipped automatically. If `select_candidates.py` later passes fewer than N
+  (guards drop more), re-run step 1 with `--first-bucket <next bucket>` (add already-hopeless
+  titles via `--exclude`) and merge/replace `titles.txt`.
+- **The query does not filter by copyright itself — the post-filter does.** Every hit is checked
+  through the API (`prop=categories`): any `Wikisource:Gemeinfreiheit …` category or
+  `RE:Stammdaten überprüfen` ⇒ dropped (template-added categories, so wikitext search is not
+  enough). `legal_guard.py` re-checks the final selection (step 4).
 - The `Wikisource:Gemeinfreiheit` negcat is a **copyright guard**: articles in a
   `Wikisource:Gemeinfreiheit <year>` subcategory have authors not yet 71 years dead — their text
   must NOT be published. Never work on a lemma outside this filtered list, and re-check the guard
@@ -242,12 +256,11 @@ blobs never enter your context:
   timeout (batch 2026-10-03 lost ~2 h). Start `caffeinate -dimsu -t 43200` with
   `run_in_background` at batch start and stop it at the end.
 - PetScan sometimes times out (300 s) or answers 502. Then build `titles.txt` from the
-  previous batch's dump with `petscan_titles.py <titles.txt> --json <old batch>/petscan.json
-  --limit N`. Take a larger N (e.g. 1200), because the dump's first titles are already done.
-  The live guards still run (`select_candidates.py`, `legal_guard.py`), but the dump's
-  `RE:Stammdaten überprüfen` negcat is stale. Exclude titles that now carry that category
-  (`--exclude`). The category is template-added, so a wikitext search misses it: query
-  `prop=categories` through the API (`legal_guard.categories()` does this).
+  previous batch's dump with `petscan_titles.py <titles.txt> --json <old batch>/petscan_<bucket>.json
+  --limit N` (one bucket dump per call; merge the outputs). Take a larger N (e.g. 1200),
+  because the dump's first titles are already done. `petscan_titles.py` re-filters the dump
+  through the API (Gemeinfreiheit + `RE:Stammdaten überprüfen`), so a stale dump is safe; the
+  live guards (`select_candidates.py`, `legal_guard.py`) still run afterwards.
 
 ## Assembly (per article)
 
