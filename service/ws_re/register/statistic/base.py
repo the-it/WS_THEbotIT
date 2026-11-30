@@ -11,6 +11,7 @@ from service.ws_re.volumes import Volume, Volumes
 from tools.bots.logger import WikiLogger
 
 SUMMARY = "Bearbeitungsstand aktualisiert"
+CATEGORY = "Pauly-Wissowa in Wikimedia projects - progress statistic"
 # description page of the pictures, with a machine readable license
 FILE_DESCRIPTION = """=={{int:filedesc}}==
 {{Information
@@ -23,11 +24,11 @@ FILE_DESCRIPTION = """=={{int:filedesc}}==
 =={{int:license-header}}==
 {{PD-chart}}
 {{self|cc-zero}}
+
+[[Category:""" + CATEGORY + """]]
 """
-# past years, that get a statistic page with charts and a picture of the proof read state at their end
-PAST_YEARS = (2007, 2020, 2025)
-# volumes, that get a statistic page with charts and a picture of the proof read state of their columns
-STATISTIC_VOLUMES = ("I,1", "VIII,1", "S III")
+# first year with a statistic page, the pages of all years up to the current one are maintained
+FIRST_YEAR = 2007
 TEMPLATE_PATH = Path(__file__).parent.joinpath("templates")
 # palette of the chart renderer of Extension:Chart (theme "categorical"), the n-th series of a chart gets the n-th
 # color. The picture uses the same colors.
@@ -101,6 +102,16 @@ def load_volume_lemmas() -> Generator[tuple[Volume, list[dict]]]:
             yield volume, json.load(fp)
 
 
+def past_years(current_year: int) -> range:
+    """The years with a statistic page, that are over. Their pictures and charts show the state at their end."""
+    return range(FIRST_YEAR, current_year)
+
+
+def statistic_volume_names() -> list[str]:
+    """Names of all volumes with a register, every one of them gets a statistic page and a picture."""
+    return [volume.name for volume, _ in load_volume_lemmas()]
+
+
 def lemmas_per_column(lemmas: list[dict], start_column: int, length: int) -> list[list[int]]:
     """
     Distributes the lemmas of a volume over its columns. A lemma spans from the first start to the last end of its
@@ -163,7 +174,11 @@ def save_page(page: Page, text: str, logger: WikiLogger) -> None:
 
 
 def save_json_page(page: Page, content: dict, logger: WikiLogger) -> None:
-    """Saves the content as JSON to the page, if it differs from the current content (formatting is ignored)."""
+    """
+    Saves the content as JSON to the page, if it differs from the current content (formatting is ignored). Data pages
+    on Commons are categorized by the field mediawikiCategories.
+    """
+    content = {**content, "mediawikiCategories": [{"name": CATEGORY}]}
     if page.exists():
         try:
             if json.loads(page.text) == content:

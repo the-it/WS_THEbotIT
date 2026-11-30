@@ -268,9 +268,6 @@ class TestHistoryCharts(BaseTestRegister):
             mock.patch("service.ws_re.register.statistic.chart.Page") as page_mock,
             mock.patch("service.ws_re.register.statistic.chart.save_json_page") as save_json_mock,
             mock.patch("service.ws_re.register.statistic.chart.save_page") as save_mock,
-            # 2009 isn't past yet
-            mock.patch("service.ws_re.register.statistic.chart.PAST_YEARS", (2007, 2009)),
-            mock.patch("service.ws_re.register.statistic.chart.STATISTIC_VOLUMES", ("I,1",)),
         ):
             volumes_mock.return_value.all_volumes = [volume]
             HistoryCharts(wiki, commons, mock.Mock()).update(date(2008, 2, 1))

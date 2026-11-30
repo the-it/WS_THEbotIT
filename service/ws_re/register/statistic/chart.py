@@ -9,13 +9,12 @@ from pywikibot.site import BaseSite
 from service.ws_re.register.statistic.base import (
     AREA_OPACITY,
     CHART_PALETTE,
-    PAST_YEARS,
-    STATISTIC_VOLUMES,
     Color,
     history_entries,
     lemmas_per_column,
     load_volume_lemmas,
     mix_with_white,
+    past_years,
     render_template,
     save_json_page,
     save_page,
@@ -289,15 +288,14 @@ class HistoryCharts:
             self.logger,
         )
         # every year gets its own page, a past year shows the state at its end
-        for year in PAST_YEARS:
-            if year < today.year:
-                self.update_year(volumes, year, date(year, 12, 31), today.year)
+        for year in past_years(today.year):
+            self.update_year(volumes, year, date(year, 12, 31), today.year)
         self.update_year(volumes, today.year, today, today.year)
         # the statistic page redirects to the page of the current year
         save_page(Page(self.wiki, STATISTIC_PAGE), f"#WEITERLEITUNG [[{STATISTIC_PAGE}/{today.year}]]", self.logger)
-        # some volumes get their own page with the state of today
-        for volume_name in STATISTIC_VOLUMES:
-            self.update_volume([item for item in volumes if item[0].name == volume_name], volume_name, today)
+        # every volume gets its own page with the state of today
+        for volume, lemmas in volumes:
+            self.update_volume([(volume, lemmas)], volume.name, today)
 
     def update_year(self, volumes: VolumeLemmas, year: int, day: date, current_year: int) -> None:
         """Updates the charts of the year on Commons and the statistic page of the year, the data ends with the day."""

@@ -5,6 +5,7 @@ import pytest
 from testfixtures import compare
 
 from service.ws_re.register.statistic.base import (
+    CATEGORY,
     SUMMARY,
     current_state,
     history_entries,
@@ -114,14 +115,16 @@ class TestSavePage:
 
 class TestSaveJsonPage:
     def test_equal_content_ignores_formatting(self):
-        page = _page(True, '{"a":  1}')
+        page = _page(True, '{"a":  1, "mediawikiCategories": [{"name": "' + CATEGORY + '"}]}')
         save_json_page(page, {"a": 1}, mock.Mock())
         compare(False, page.save.called)
 
     def test_changed(self):
         page = _page(True, "no json")
         save_json_page(page, {"a": "ä"}, mock.Mock())
-        compare('{\n "a": "ä"\n}', page.text)
+        compare(
+            '{\n "a": "ä",\n "mediawikiCategories": [\n  {\n   "name": "' + CATEGORY + '"\n  }\n ]\n}', page.text
+        )
         page.save.assert_called_once_with(SUMMARY, bot=True)
 
     def test_new(self):

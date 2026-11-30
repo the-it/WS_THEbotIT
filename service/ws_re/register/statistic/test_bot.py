@@ -13,16 +13,17 @@ class TestReStatistic:
             mock.patch("service.ws_re.register.statistic.bot.ProofReadPicture") as picture_mock,
             mock.patch("service.ws_re.register.statistic.bot.datetime") as datetime_mock,
             mock.patch("service.ws_re.register.statistic.bot.Site") as site_mock,
-            mock.patch("service.ws_re.register.statistic.bot.STATISTIC_VOLUMES", ("I,1", "S III")),
+            mock.patch("service.ws_re.register.statistic.bot.statistic_volume_names", return_value=["I,1", "S III"]),
+            mock.patch("service.ws_re.register.statistic.base.FIRST_YEAR", 2023),
         ):
             datetime_mock.now.return_value.date.return_value = date(2025, 11, 7)
             compare(True, ReStatistic.task(bot))
-        # a picture of the end of the configured past years (2025 isn't past yet), the picture of the current year and
-        # the charts show the same day
+        # a picture of the end of every year since the first one (2025 isn't past yet), the picture of the current year
+        # and the charts show the same day
         compare(
             [
-                mock.call(site_mock.return_value, bot.logger, date(2007, 12, 31)),
-                mock.call(site_mock.return_value, bot.logger, date(2020, 12, 31)),
+                mock.call(site_mock.return_value, bot.logger, date(2023, 12, 31)),
+                mock.call(site_mock.return_value, bot.logger, date(2024, 12, 31)),
                 mock.call(site_mock.return_value, bot.logger, date(2025, 11, 7)),
                 # the pictures of the volumes show the state of today
                 mock.call(site_mock.return_value, bot.logger, date(2025, 11, 7)),
