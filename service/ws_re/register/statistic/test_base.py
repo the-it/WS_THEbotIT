@@ -12,10 +12,12 @@ from service.ws_re.register.statistic.base import (
     lemmas_per_column,
     load_volume_lemmas,
     parse_datestamp,
+    past_years,
     render_template,
     save_json_page,
     save_page,
     state_at,
+    statistic_volume_names,
 )
 from service.ws_re.register.test_base import BaseTestRegister, copy_tst_data
 from service.ws_re.volumes import Volume
@@ -40,6 +42,22 @@ class TestLoadVolumeLemmas(BaseTestRegister):
         compare(1, len(result))
         compare(present, result[0][0])
         compare(True, len(result[0][1]) > 0)
+
+
+class TestStatisticVolumes(BaseTestRegister):
+    def test_names_of_volumes_with_register(self):
+        copy_tst_data("I_1_alpha", "I_1")
+        present = Volume(name="I,1", year=1893, data_item="Q1")
+        missing = Volume(name="II,1", year=1896, data_item="Q2")
+        with mock.patch("service.ws_re.register.statistic.base.Volumes") as volumes_mock:
+            volumes_mock.return_value.all_volumes = [present, missing]
+            compare(["I,1"], statistic_volume_names())
+
+
+def test_past_years_end_before_the_current_year():
+    with mock.patch("service.ws_re.register.statistic.base.FIRST_YEAR", 2007):
+        compare([2007, 2008, 2009], list(past_years(2010)))
+        compare([], list(past_years(2007)))
 
 
 class TestHistory:
@@ -122,9 +140,7 @@ class TestSaveJsonPage:
     def test_changed(self):
         page = _page(True, "no json")
         save_json_page(page, {"a": "ä"}, mock.Mock())
-        compare(
-            '{\n "a": "ä",\n "mediawikiCategories": [\n  {\n   "name": "' + CATEGORY + '"\n  }\n ]\n}', page.text
-        )
+        compare('{\n "a": "ä",\n "mediawikiCategories": [\n  {\n   "name": "' + CATEGORY + '"\n  }\n ]\n}', page.text)
         page.save.assert_called_once_with(SUMMARY, bot=True)
 
     def test_new(self):

@@ -13,7 +13,8 @@ from tools.bots.logger import WikiLogger
 SUMMARY = "Bearbeitungsstand aktualisiert"
 CATEGORY = "Pauly-Wissowa in Wikimedia projects - progress statistic"
 # description page of the pictures, with a machine readable license
-FILE_DESCRIPTION = """=={{int:filedesc}}==
+FILE_DESCRIPTION = (
+    """=={{int:filedesc}}==
 {{Information
 |Description={{de|1=Bearbeitungsstand der Artikel der Pauly-Wissowa-Realencyclopädie spaltenweise.}}
 {{en|1=Proof-read state of the articles of the Pauly-Wissowa Realencyclopädie, column by column.}}
@@ -25,8 +26,11 @@ FILE_DESCRIPTION = """=={{int:filedesc}}==
 {{PD-chart}}
 {{self|cc-zero}}
 
-[[Category:""" + CATEGORY + """]]
+[[Category:"""
+    + CATEGORY
+    + """]]
 """
+)
 # first year with a statistic page, the pages of all years up to the current one are maintained
 FIRST_YEAR = 2007
 TEMPLATE_PATH = Path(__file__).parent.joinpath("templates")

@@ -348,10 +348,23 @@ class TestCreatePicture(BaseTestRegister):
         with self.assertRaisesRegex(ValueError, "There is no register of II,1"):
             self._create_volume("120", "II,1")
 
+    def test_volume_without_columns_raises(self):
+        volume = Volume(name="R", year=1980, data_item="Q9")
+        copy_tst_data("I_1_alpha", volume.file_name)
+        with mock.patch("service.ws_re.register.statistic.base.Volumes") as volumes_mock:
+            volumes_mock.return_value.all_volumes = [volume]
+            with (
+                tempfile.TemporaryDirectory() as tmp_dir,
+                self.assertRaisesRegex(ValueError, "The columns of R are unknown"),
+            ):
+                ProofReadPicture(mock.Mock(), mock.Mock()).create_volume("R", Path(tmp_dir).joinpath("out.png"))
+
     def test_skips_volumes_without_columns(self):
         # The volume without columns is skipped; only I,1 contributes a row.
         volume_with_columns = Volume(name="I,1", year=1893, data_item="Q1", start_column="1", end_column="5")
         volume_no_columns = Volume(name="R", year=1980, data_item="Q9")
+        # the register of the volume exists, otherwise it would be skipped before
+        copy_tst_data("I_1_alpha", volume_no_columns.file_name)
         with mock.patch("service.ws_re.register.statistic.base.Volumes") as volumes_mock:
             volumes_mock.return_value.all_volumes = [volume_with_columns, volume_no_columns]
             with tempfile.TemporaryDirectory() as tmp_dir:
