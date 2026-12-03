@@ -24,7 +24,7 @@ import argparse
 import os
 import re
 
-from common import load_json, target_info
+from common import load_json, redaten_blocks, target_info
 
 REF = re.compile(r'<ref name="([^"]+)">(.*?)</ref>', flags=re.DOTALL)
 LINK = re.compile(r"\[\[[^\[\]]+\]\]|\{\{RE siehe\|[^{}]+\}\}")
@@ -93,12 +93,17 @@ def bare_pipes(text: str):
     return hits
 
 
-def body_of(text: str) -> str:
+def body_of(text: str, skel: str = "") -> str:
+    """Body of the filled block. skel (skeleton text) tells which REDaten block was the target."""
+    lines = text.splitlines()
+    blocks = list(redaten_blocks(lines))
     try:
-        info = target_info(text.replace("KORREKTURSTAND=unkorrigiert", "KORREKTURSTAND=unvollständig", 1))
-    except ValueError:
+        ordinal = target_info(skel)["ordinal"] if skel else 0
+        end = blocks[ordinal][1]
+    except (ValueError, IndexError):
         return text
-    return "\n".join(info["body"])
+    autor = next((i for i in range(end + 1, len(lines)) if "{{REAutor|" in lines[i]), len(lines))
+    return "\n".join(lines[end + 1:autor])
 
 
 def article_audit(batch: str, m: dict, out: str, notes: dict):
@@ -131,7 +136,9 @@ def article_audit(batch: str, m: dict, out: str, notes: dict):
         if col == m["cols"][-1] and heads and heads[-1] == m["title"]:
             found.append(("WARN", (f"last segment on col {col}: confirm col {int(col) + 1} opens "
                                    "with a new headword")))
-    for q in BAD_QUOTE.finditer(body_of(out)):
+    with open(os.path.join(batch, "skel_ref", m["fname"] + ".wikitext"), encoding="utf-8") as fh:
+        skel_text = fh.read()
+    for q in BAD_QUOTE.finditer(body_of(out, skel_text)):
         found.append(("WARN", f"quote {q.group(0).strip()!r}: print has ‚…‘"))
     return found
 
@@ -164,9 +171,10 @@ def batch_audit(batch: str, manifest: dict):
         with open(out_path, encoding="utf-8") as fh:
             out = fh.read()
         results[title] = article_audit(batch, {**m, "title": title}, out, load_json(notes_path))
-        bodies[title] = body_of(out)
         with open(os.path.join(batch, "skel_ref", m["fname"] + ".wikitext"), encoding="utf-8") as fh:
-            nf = re.search(r"^\|NACHFOLGER=(.+)$", fh.read(), flags=re.MULTILINE)
+            skel_text = fh.read()
+        bodies[title] = body_of(out, skel_text)
+        nf = re.search(r"^\|NACHFOLGER=(.+)$", skel_text, flags=re.MULTILINE)
         if nf:
             nachfolger[title] = "RE:" + nf.group(1).strip()
     for title, hits in seam_audit(bodies, nachfolger).items():

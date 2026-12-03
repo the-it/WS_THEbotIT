@@ -82,8 +82,16 @@ def main() -> int:
     skel_lines, new_lines = skel.splitlines(), new.splitlines()
 
     # --- target {{REDaten}} block (located by the KORREKTURSTAND flip) ---
-    sblk = target_block(skel_lines, "unvollständig")
-    nblk = target_block(new_lines, "unkorrigiert")
+    sblocks, nblocks = list(redaten_blocks(skel_lines)), list(redaten_blocks(new_lines))
+    sblk = nblk = None
+    if len(sblocks) == len(nblocks):
+        for sb, nb in zip(sblocks, nblocks):
+            if ("|KORREKTURSTAND=unvollständig" in (l.strip() for l in skel_lines[sb[0]:sb[1] + 1])
+                    and "|KORREKTURSTAND=unkorrigiert" in (l.strip() for l in new_lines[nb[0]:nb[1] + 1])):
+                sblk, nblk = sb, nb
+                break
+    else:
+        sblk, nblk = target_block(skel_lines, "unvollständig"), target_block(new_lines, "unkorrigiert")
     check(sblk is not None, "skeleton has an unvollständig {{REDaten}} block")
     check(nblk is not None, "new text has an unkorrigiert {{REDaten}} block")
     verweis_on = False
