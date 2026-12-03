@@ -19,6 +19,7 @@ Batch directory layout (every script takes the batch dir as first argument):
     <batch>/stammdaten_fixes.json, stammdaten_results.json   fix_stammdaten.py
     <batch>/edit_results.json     apply_edits.py
 """
+import datetime
 import json
 import os
 import re
@@ -31,6 +32,9 @@ WIKISOURCE_API = "https://de.wikisource.org/w/api.php"
 USER_AGENT = "THEbotIT-create-ocr/1.0 (https://de.wikisource.org/wiki/Benutzer:THEbotIT)"
 EDIT_SUMMARY = ("OCR-Text von elexikon.ch eingefügt und am Scan korrekturgelesen, "
                 "Korrekturstand: unkorrigiert")
+# Author is public domain from Jan 1 of death year + 71: in year Y, died <= Y - 71.
+FREE_DEATH_YEAR = datetime.date.today().year - 71
+BODY_END_MARKERS = ("[...]", "etc. etc.")
 SEITE_RE = re.compile(r"\{\{Seite\|[^{}\n]*(?:\{\{[^{}\n]*\}\}[^{}\n]*)*\}\}")
 
 
@@ -92,12 +96,24 @@ def field(block_lines, name):
     return None
 
 
+def todesjahr_free(value) -> str:
+    """'' if a block's TODESJAHR allows publishing (unset/OFF or <= FREE_DEATH_YEAR), else a reason."""
+    v = (value or "").strip()
+    if v in ("", "OFF"):
+        return ""
+    if v.isdigit() and int(v) <= FREE_DEATH_YEAR:
+        return ""
+    return f"TODESJAHR={v} not yet public domain (needs <= {FREE_DEATH_YEAR})"
+
+
 def target_info(text: str):
     """Locate the target unvollständig block. Returns dict or raises ValueError(reason).
 
     Several unvollständig blocks (Nachtrag/multi-band pages) are fine: the target is the
-    FIRST one that is eligible (pristine body, parsable SPALTE span). NACHTRAG=ON blocks
-    are eligible. The choice is deterministic, so skeleton and live page agree.
+    FIRST one that is eligible: replaceable body (see body_is_pristine), parsable SPALTE span
+    and a public-domain TODESJAHR. A later block is taken when an earlier one is ineligible
+    (e.g. author not yet free). NACHTRAG=ON blocks are eligible. The choice is deterministic,
+    so skeleton and live page agree.
     """
     lines = text.splitlines()
     blocks = [(s, e) for s, e in redaten_blocks(lines)
@@ -111,7 +127,7 @@ def target_info(text: str):
         if autor is None:
             first_reason = first_reason or "no {{REAutor}} after target block"
             continue
-        reason = body_is_pristine(lines[end + 1:autor])
+        reason = todesjahr_free(field(block, "TODESJAHR")) or body_is_pristine(lines[end + 1:autor])
         if not reason:
             try:
                 if span_of(field(block, "SPALTE_START"), field(block, "SPALTE_END")) < 1:
@@ -142,18 +158,15 @@ def target_info(text: str):
 
 
 def body_is_pristine(body_lines) -> str:
-    """'' if the body is headword + [...] + Seite lines only, else a reason string."""
-    if not any(line.strip() for line in body_lines):
-        return ""  # completely empty body (e.g. RE:Rufinus 39): nothing started either
-    if not any(line.strip() == "[...]" for line in body_lines):
-        return "no [...] placeholder line - already started"
-    for line in body_lines:
-        s = line.strip()
-        if not s or s == "[...]" or SEITE_RE.fullmatch(s):
-            continue
-        if s.startswith(":") and "zum Art." in s:  # Nachtrag lead-in
-            continue
-        if re.fullmatch(r"'''.*?'''\s*:?", s):  # bold headword ('''Foo''', '''2)''')
-            continue
-        return f"unexpected body content: {s[:60]!r}"
-    return ""
+    """'' if the body may be replaced, else a reason string.
+
+    Replaceable: empty; or its last line (ignoring {{Seite}} lines) ends in a stub marker
+    ("[...]" or "etc. etc.") with nothing after it, whatever text precedes it. A trailing
+    comment or any other line after the marker makes the body non-replaceable.
+    """
+    lines = [x.strip() for x in body_lines if x.strip() and not SEITE_RE.fullmatch(x.strip())]
+    if not lines:
+        return ""  # empty body (e.g. RE:Rufinus 39), or only {{Seite}} lines: nothing started
+    if lines[-1].endswith(BODY_END_MARKERS):
+        return ""
+    return f"body does not end in [...] or 'etc. etc.': {lines[-1][-60:]!r}"

@@ -64,7 +64,7 @@ permission rules reject `$VAR`, globs and `&&` chains.
 .venv/bin/python .claude/skills/re-stammdaten-check/scripts/fetch_wikitext.py .claude_work_dir/ocr_batch_<YYYYMMDD>/titles.txt .claude_work_dir/ocr_batch_<YYYYMMDD>
 # 3  per-article guards; priority first, then shortest -> selected.json (--priority/--exclude optional)
 .venv/bin/python .claude/skills/create-ocr/scripts/select_candidates.py .claude_work_dir/ocr_batch_<YYYYMMDD> --n 100 --priority .claude_work_dir/ocr_batch_<YYYYMMDD>/priority.txt
-# 4  API legal guard: drops Wikisource:Gemeinfreiheit hits from selected.json
+# 4  API legal guard: drops Gemeinfreiheit pages whose target block has no free TODESJAHR
 .venv/bin/python .claude/skills/create-ocr/scripts/legal_guard.py .claude_work_dir/ocr_batch_<YYYYMMDD>
 # 5  skel_ref/ + skel/ + manifest.json + columns.json
 .venv/bin/python .claude/skills/create-ocr/scripts/build_manifest.py .claude_work_dir/ocr_batch_<YYYYMMDD>
@@ -112,10 +112,11 @@ from body parts proofread by several subagents. Each part covers a contiguous co
   free articles is skipped automatically. If `select_candidates.py` later passes fewer than N
   (guards drop more), re-run step 1 with `--first-bucket <next bucket>` (add already-hopeless
   titles via `--exclude`) and merge/replace `titles.txt`.
-- **The query does not filter by copyright itself — the post-filter does.** Every hit is checked
-  through the API (`prop=categories`): any `Wikisource:Gemeinfreiheit …` category or
-  `RE:Stammdaten überprüfen` ⇒ dropped (template-added categories, so wikitext search is not
-  enough). `legal_guard.py` re-checks the final selection (step 4).
+- **The query does not filter by copyright itself.** `petscan_titles.py` only drops pages in
+  `RE:Stammdaten überprüfen` (API `prop=categories`). A page-level `Wikisource:Gemeinfreiheit …`
+  category no longer drops a page: the copyright decision is per block (see guard 4), because a
+  later `unvollständig` block may have a free author. `legal_guard.py` re-checks the final
+  selection (step 4).
 - The `Wikisource:Gemeinfreiheit` negcat is a **copyright guard**: articles in a
   `Wikisource:Gemeinfreiheit <year>` subcategory have authors not yet 71 years dead — their text
   must NOT be published. Never work on a lemma outside this filtered list, and re-check the guard
@@ -168,27 +169,34 @@ then continue with the shortest-first PetScan selection to fill out the batch si
 
 ### Per-article guards (skip & report instead of forcing)
 
-1. **Pristine target block:** the block being filled has, as its body, exactly the bold
-   headword line (optionally preceded by a Nachtrag lead-in like
-   `: S. 299, 48 zum Art. '''[[RE:Helvius 15|Helvius]]:'''`), a `[...]` line, any
-   pre-generated `{{Seite|…}}` lines, and its `{{REAutor|…}}`. If there's already real text
-   or no `[...]`, someone started filling it — skip. A completely **empty** body (no
-   headword, no `[...]`, e.g. `RE:Rufinus 39`) is also pristine: nothing was started, so
-   fill it. (Older stubs, esp. Nachträge, carry
+1. **Replaceable target body:** the body of the block being filled (between its REDaten and
+   its `{{REAutor|…}}`) is replaced entirely when its **last line, ignoring pre-generated
+   `{{Seite|…}}` lines, ends in a stub marker: `[...]` or `etc. etc.`**, with nothing after
+   the marker (no trailing comment, no further text line). Text before the marker may be
+   anything (bare headword, Nachtrag lead-in like
+   `: S. 299, 48 zum Art. '''[[RE:Helvius 15|Helvius]]:'''`, or an older stub sentence): it is a
+   stub and gets replaced by the OCR text. A completely **empty** body (e.g. `RE:Rufinus 39`)
+   is also replaceable. Any other ending means someone wrote real text — skip. (Older stubs, esp. Nachträge, carry
    **no** pre-generated `{{Seite}}` lines — that's fine; see Assembly for generating them.)
 2. **Pick the fillable block.** One `{{REDaten}}` block → fill it. **Nachtrag / multi-band
    pages stack several `{{REDaten}}` chains on one page** (e.g. a Supplement article plus a
    Register `BAND=R` stub, as on `RE:Helvius 15a`) — do **not** skip them. Choose
-   as target the **first `KORREKTURSTAND=unvollständig` block that is eligible** (pristine
-   body per guard 1, valid SPALTE span) and fill only that block; every other block (its
+   as target the **first `KORREKTURSTAND=unvollständig` block that is eligible** (replaceable
+   body per guard 1, valid SPALTE span, public-domain TODESJAHR per guard 4; an earlier block that
+   fails any of these is passed over and a later one is taken) and fill only that block; every other block (its
    fields, body, and `{{REAutor}}`), including further `unvollständig` ones, stays
    byte-identical. Skip & report only if **no** `unvollständig` block is eligible.
    `NACHTRAG=ON` targets are fine — no NACHTRAG filter (`common.target_info` picks the block;
    `check_assembly.py` pairs blocks by position and finds the one that flipped).
 3. `KORREKTURSTAND=unvollständig` (still).
-4. **Legal guard:** the page's categories (query `prop=categories`) contain no
-   `Kategorie:Wikisource:Gemeinfreiheit…`. If one is there, do not fill the article,
-   whatever the worklist said.
+4. **Legal guard, per block:** the target block's `TODESJAHR` must be unset/`OFF` or a year
+   <= current year − 71 (`common.todesjahr_free`; 1955 in 2026). A block with a later year is
+   skipped and the next eligible `unvollständig` block is tried. A page carrying a
+   `Kategorie:Wikisource:Gemeinfreiheit…` category is still filled when the target block has such a
+   numeric free TODESJAHR, or with TODESJAHR unset/`OFF` when the target's `{{REAutor}}` resolves
+   via the author registry (`Authors.get_author_by_mapping(name, band)`) to authors whose death
+   year is <= current year − 71 (the category comes from another block). `{{REAutor|OFF}}` (no author) is always free. An unknown author or
+   missing death year leaves the category unexplained and `legal_guard.py` drops the page. Skip & report if no block passes.
 5. `VERWEIS=ON` articles are fine (tiny bodies like `'''2) s. Turba.'''`).
 6. **eLexikon source exists:** some lemmas' columns have neither OCR text nor scan on
    eLexikon (empty per-column text, no PNG, and the 4-column spread fails too). Skip them
