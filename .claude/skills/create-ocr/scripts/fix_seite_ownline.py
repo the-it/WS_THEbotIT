@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Move inline {{Seite|…}} tags onto their own line in subagent output (in place).
+"""Normalise subagent output (in place): inline {{Seite|…}} tags, hyphens at column
+breaks, dropped Nachtrag lead-in colon.
 
 Usage: fix_seite_ownline.py <batch> [--dry-run]
 
@@ -13,8 +14,9 @@ the skeleton (sibling blocks with inline tags) are left alone.
 import argparse
 import glob
 import os
+import re
 
-from common import SEITE_RE
+from common import SEITE_RE, target_info
 
 
 def fix(text: str, keep=frozenset()):
@@ -38,6 +40,51 @@ def fix(text: str, keep=frozenset()):
     return "\n".join(out), moved
 
 
+HYPHEN_SEITE_RE = re.compile(r"(\w+)[-­]\n(\{\{Seite\|[^\n]*\}\})\n(\w+) ?")
+
+
+def join_hyphens(text: str, keep=frozenset()):
+    """Rejoin a word split by a hyphen across a column break.
+
+    "Kar-\\n{{Seite|N}}\\nthago liegt" -> "Karthago\\n{{Seite|N}}\\nliegt": the word stays
+    before the column-break line, the rest of the line follows it. Returns (text, joins).
+    A genuine compound hyphen at a column break is rare but possible: the caller prints
+    every join so it can be checked on the scan.
+    """
+    joins = []
+
+    def repl(m):
+        line_start = text.rfind("\n", 0, m.start()) + 1
+        if text[line_start:m.end(1) + 1] in keep:
+            return m.group(0)
+        joins.append(m.group(1) + m.group(3))
+        return m.group(1) + m.group(3) + "\n" + m.group(2) + "\n"
+
+    return HYPHEN_SEITE_RE.sub(repl, text), joins
+
+
+def restore_leadin_colon(text: str, skel: str):
+    """Nachtrag lead-in (": S. 299, 48 zum Art. '''X:'''"): put back a ':' the agent dropped.
+
+    Only when the skeleton's own target body has such a ':' lead-in line and the output's
+    first body line is the same lead-in without it. Returns (text, changed).
+    """
+    try:
+        info = target_info(skel)
+    except ValueError:
+        return text, False
+    if not any(ln.startswith(":") and "Art." in ln for ln in info["body"]):
+        return text, False
+    lines = text.split("\n")
+    i = info["body_start"]
+    while i < len(lines) and not lines[i].strip():
+        i += 1
+    if i < len(lines) and not lines[i].startswith(":") and "Art." in lines[i][:120]:
+        lines[i] = ":" + lines[i]
+        return "\n".join(lines), True
+    return text, False
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("batch")
@@ -48,15 +95,27 @@ def main() -> int:
         with open(path, encoding="utf-8") as fh:
             text = fh.read()
         ref = os.path.join(args.batch, "skel_ref", os.path.basename(path))
-        keep = frozenset()
+        keep, skel = frozenset(), ""
         if os.path.exists(ref):
             with open(ref, encoding="utf-8") as fh:
-                keep = frozenset(fh.read().split("\n"))
+                skel = fh.read()
+            keep = frozenset(skel.split("\n"))
         new, moved = fix(text, keep)
-        if not moved:
+        new, joins = join_hyphens(new, keep)
+        colon = False
+        if skel:
+            new, colon = restore_leadin_colon(new, skel)
+        if not (moved or joins or colon):
             continue
         changed += 1
-        print(f"{os.path.basename(path)}: {', '.join(moved)}")
+        notes = []
+        if moved:
+            notes.append(f"Seite moved: {', '.join(moved)}")
+        if joins:
+            notes.append(f"hyphen joined at column break (check on scan): {', '.join(joins)}")
+        if colon:
+            notes.append("lead-in ':' restored")
+        print(f"{os.path.basename(path)}: " + "; ".join(notes))
         if not args.dry_run:
             with open(path, "w", encoding="utf-8") as fh:
                 fh.write(new)

@@ -10,6 +10,7 @@ column is not digitized: skip the articles on it).
 """
 import argparse
 import os
+import re
 
 from common import load_json
 
@@ -32,7 +33,10 @@ def main() -> int:
                 print(f"EMPTY      {name}")
                 empty += 1
                 continue
-            with open(os.path.join(outdir, os.path.basename(name)), "w", encoding="utf-8") as fh:
+            # pad the column to 4 digits ("VII A,1_749.txt" -> "VII A,1_0749.txt")
+            fname = re.sub(r"_(\d+)\.txt$", lambda m: f"_{int(m.group(1)):04d}.txt",
+                           os.path.basename(name))
+            with open(os.path.join(outdir, fname), "w", encoding="utf-8") as fh:
                 fh.write(text)
             written += 1
     print(f"wrote {written} column texts to {outdir}; {empty} empty")
