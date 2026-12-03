@@ -7,10 +7,12 @@ Reads <batch>/all_wikitext.json (fetch_wikitext.py output; fetch the priority
 titles into the same file). Guards, each a skip with reason:
   - page missing, excluded, or no eligible KORREKTURSTAND=unvollständig block (with several,
     the first one with a pristine body and valid SPALTE span is the target; NACHTRAG=ON is fine)
-  - target body not pristine (headword / Nachtrag lead-in / [...] / {{Seite}} only)
+  - target body not replaceable (empty, or last non-{{Seite}} line ends in "[...]" or "etc. etc.")
+  - target block's TODESJAHR not public domain (set and > current year - 71); the page-level
+    Gemeinfreiheit category is NOT a skip reason here, since a later unvollständig block
+    with a free author may be the target
   - SPALTE_START/SPALTE_END unparsable or span < 1
-  - a [[Kategorie:Wikisource:Gemeinfreiheit…]] in the text (cheap pre-check only;
-    legal_guard.py does the authoritative API check afterwards)
+  - (legal_guard.py runs afterwards: a Gemeinfreiheit category with an unset target TODESJAHR)
   - priority (Artikelwunsch) lemmas only: TODESJAHR must be empty/OFF
 Writes <batch>/selected.json [{title, band, spalte_start, spalte_end, span, priority}]
 and appends skips to <batch>/skipped.json.
@@ -31,8 +33,6 @@ def read_titles(path):
 def check(title, text, priority):
     if text is None:
         return None, "page missing"
-    if "[[Kategorie:Wikisource:Gemeinfreiheit" in text:
-        return None, "Wikisource:Gemeinfreiheit category (legal guard)"
     try:
         info = target_info(text)
     except ValueError as exc:

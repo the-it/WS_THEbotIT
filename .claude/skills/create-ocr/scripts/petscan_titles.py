@@ -28,7 +28,8 @@ from legal_guard import categories
 
 PETSCAN_BASE = "https://petscan.wmcloud.org/"
 BUCKETS = ["1-2", "3-4", "5-7", "8-12", "13-20", "21-50", "51-100", "101+"]
-EXCLUDE_CATS = ("Wikisource:Gemeinfreiheit", "RE:Stammdaten überprüfen")
+# Gemeinfreiheit is NOT excluded here: select_candidates.py checks the target block's TODESJAHR
+EXCLUDE_CATS = ("RE:Stammdaten überprüfen",)
 
 
 def petscan_url(bucket: str) -> str:
@@ -45,11 +46,11 @@ def dump_titles(data) -> list[str]:
 
 
 def drop_ineligible(titles: list[str]) -> list[str]:
-    """Remove copyright-guard and Stammdaten-unverified pages (API category check)."""
+    """Remove Stammdaten-unverified pages (API category check)."""
     cats = categories(titles)
     keep = [t for t in titles
             if not any(any(x in c for x in EXCLUDE_CATS) for c in cats.get(t, []))]
-    print(f"  {len(titles)} hits; {len(titles) - len(keep)} dropped by category guard; {len(keep)} remain")
+    print(f"  {len(titles)} hits; {len(titles) - len(keep)} dropped (Stammdaten überprüfen); {len(keep)} remain")
     return keep
 
 
