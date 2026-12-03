@@ -7,7 +7,8 @@ Subagents often leave a column-break tag inside the running line
 ("… Strab. {{Seite|753||{{REIA|VII A,1|753}}}} XVII …"); check_assembly.py then
 FAILs "Seite line exactly once". This splits such lines at each tag, eating one
 adjacent space per side, and leaves the tag's position in the text unchanged.
-Run it on <batch>/out/*.wikitext before run_checks.py.
+Run it on <batch>/out/*.wikitext before run_checks.py. Lines that exist verbatim in
+the skeleton (sibling blocks with inline tags) are left alone.
 """
 import argparse
 import glob
@@ -16,11 +17,12 @@ import os
 from common import SEITE_RE
 
 
-def fix(text: str):
+def fix(text: str, keep=frozenset()):
+    """keep: lines (e.g. the skeleton's own) that must stay byte-identical."""
     out, moved = [], []
     for line in text.split("\n"):
         stripped = line.strip()
-        if not SEITE_RE.search(line) or SEITE_RE.fullmatch(stripped):
+        if line in keep or not SEITE_RE.search(line) or SEITE_RE.fullmatch(stripped):
             out.append(line)
             continue
         pos = 0
@@ -45,7 +47,12 @@ def main() -> int:
     for path in sorted(glob.glob(os.path.join(args.batch, "out", "*.wikitext"))):
         with open(path, encoding="utf-8") as fh:
             text = fh.read()
-        new, moved = fix(text)
+        ref = os.path.join(args.batch, "skel_ref", os.path.basename(path))
+        keep = frozenset()
+        if os.path.exists(ref):
+            with open(ref, encoding="utf-8") as fh:
+                keep = frozenset(fh.read().split("\n"))
+        new, moved = fix(text, keep)
         if not moved:
             continue
         changed += 1

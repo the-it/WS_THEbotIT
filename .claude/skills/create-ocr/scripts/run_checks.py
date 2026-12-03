@@ -35,10 +35,16 @@ CHECK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "check_assembly
 def ref_audit(text: str) -> str:
     if "<ref" not in text.replace("<references", ""):
         return ""
-    refs = text.rfind("<references")
+    # a page-level {{references|TIT|WS}} (kept from the skeleton) counts as a block
+    refs = max(text.rfind("<references"), text.rfind("{{references"))
     if refs < 0:
         return "has <ref> but no <references /> block"
-    if refs < text.rfind("{{REAutor|"):
+    # multi-block pages: the block must follow the REAutor of its own REDaten block,
+    # i.e. no {{REAutor}} between it and the next {{REDaten}} (or page end)
+    tail = text[refs:]
+    next_aut = tail.find("{{REAutor|")
+    next_dat = tail.find("{{REDaten")
+    if next_aut >= 0 and (next_dat < 0 or next_aut < next_dat):
         return "<references /> block sits before {{REAutor}} (move it after)"
     return ""
 
