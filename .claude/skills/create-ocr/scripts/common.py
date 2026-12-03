@@ -93,19 +93,41 @@ def field(block_lines, name):
 
 
 def target_info(text: str):
-    """Locate the single unvollständig block. Returns dict or raises ValueError(reason)."""
+    """Locate the target unvollständig block. Returns dict or raises ValueError(reason).
+
+    Several unvollständig blocks (Nachtrag/multi-band pages) are fine: the target is the
+    FIRST one that is eligible (pristine body, parsable SPALTE span). NACHTRAG=ON blocks
+    are eligible. The choice is deterministic, so skeleton and live page agree.
+    """
     lines = text.splitlines()
     blocks = [(s, e) for s, e in redaten_blocks(lines)
               if "|KORREKTURSTAND=unvollständig" in (x.strip() for x in lines[s:e + 1])]
-    if len(blocks) != 1:
-        raise ValueError(f"{len(blocks)} unvollständig blocks (need exactly 1)")
-    start, end = blocks[0]
-    block = lines[start:end + 1]
-    autor = next((i for i in range(end + 1, len(lines)) if "{{REAutor|" in lines[i]), None)
-    if autor is None:
-        raise ValueError("no {{REAutor}} after target block")
+    if not blocks:
+        raise ValueError("no unvollständig block")
+    first_reason = ""
+    for start, end in blocks:
+        block = lines[start:end + 1]
+        autor = next((i for i in range(end + 1, len(lines)) if "{{REAutor|" in lines[i]), None)
+        if autor is None:
+            first_reason = first_reason or "no {{REAutor}} after target block"
+            continue
+        reason = body_is_pristine(lines[end + 1:autor])
+        if not reason:
+            try:
+                if span_of(field(block, "SPALTE_START"), field(block, "SPALTE_END")) < 1:
+                    reason = "bad span"
+            except (TypeError, ValueError):
+                reason = "bad SPALTE"
+        if reason:
+            first_reason = first_reason or reason
+            continue
+        break
+    else:
+        raise ValueError(first_reason if len(blocks) == 1 else
+                         f"{len(blocks)} unvollständig blocks, none eligible ({first_reason})")
     return {
         "lines": lines,
+        "ordinal": [s for s, _ in redaten_blocks(lines)].index(start),  # nth REDaten block on page
         "block_start": start,  # index of the "{{REDaten" line
         "body_start": end + 1,  # first line after the block's closing "}}"
         "autor_line": autor,  # index of the block's {{REAutor}} line

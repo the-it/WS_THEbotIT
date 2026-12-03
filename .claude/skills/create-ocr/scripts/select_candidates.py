@@ -5,8 +5,8 @@ Usage: select_candidates.py <batch> --n N [--priority <titles.txt>] [--exclude <
 
 Reads <batch>/all_wikitext.json (fetch_wikitext.py output; fetch the priority
 titles into the same file). Guards, each a skip with reason:
-  - page missing, excluded, or not exactly one KORREKTURSTAND=unvollständig block
-  - NACHTRAG not OFF on the target block
+  - page missing, excluded, or no eligible KORREKTURSTAND=unvollständig block (with several,
+    the first one with a pristine body and valid SPALTE span is the target; NACHTRAG=ON is fine)
   - target body not pristine (headword / Nachtrag lead-in / [...] / {{Seite}} only)
   - SPALTE_START/SPALTE_END unparsable or span < 1
   - a [[Kategorie:Wikisource:Gemeinfreiheit…]] in the text (cheap pre-check only;
@@ -37,8 +37,6 @@ def check(title, text, priority):
         info = target_info(text)
     except ValueError as exc:
         return None, str(exc)
-    if info["nachtrag"] not in (None, "", "OFF"):
-        return None, f"NACHTRAG={info['nachtrag']} on target block"
     reason = body_is_pristine(info["body"])
     if reason:
         return None, reason

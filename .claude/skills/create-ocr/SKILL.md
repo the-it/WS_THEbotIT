@@ -178,12 +178,13 @@ then continue with the shortest-first PetScan selection to fill out the batch si
    **no** pre-generated `{{Seite}}` lines — that's fine; see Assembly for generating them.)
 2. **Pick the fillable block.** One `{{REDaten}}` block → fill it. **Nachtrag / multi-band
    pages stack several `{{REDaten}}` chains on one page** (e.g. a Supplement article plus a
-   Register `BAND=R` stub, as on `RE:Helvius 15a`) — do **not** skip them. Choose the **one
-   block whose `KORREKTURSTAND=unvollständig`** as the target and fill only that block; every
-   other block (its fields, body, and `{{REAutor}}`) stays byte-identical. Skip & report only
-   if the page has **zero** or **more than one** `unvollständig` block (ambiguous which to
-   fill). The `NACHTRAG=OFF` requirement is checked on the **target block** — sibling stubs
-   normally carry `NACHTRAG=ON` and are left untouched.
+   Register `BAND=R` stub, as on `RE:Helvius 15a`) — do **not** skip them. Choose
+   as target the **first `KORREKTURSTAND=unvollständig` block that is eligible** (pristine
+   body per guard 1, valid SPALTE span) and fill only that block; every other block (its
+   fields, body, and `{{REAutor}}`), including further `unvollständig` ones, stays
+   byte-identical. Skip & report only if **no** `unvollständig` block is eligible.
+   `NACHTRAG=ON` targets are fine — no NACHTRAG filter (`common.target_info` picks the block;
+   `check_assembly.py` pairs blocks by position and finds the one that flipped).
 3. `KORREKTURSTAND=unvollständig` (still).
 4. **Legal guard:** the page's categories (query `prop=categories`) contain no
    `Kategorie:Wikisource:Gemeinfreiheit…`. If one is there, do not fill the article,
