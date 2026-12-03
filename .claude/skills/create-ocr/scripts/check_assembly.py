@@ -120,18 +120,28 @@ def main() -> int:
         except ValueError:
             span = 1
 
-    # --- {{Seite}} lines ---
-    skel_seite = [l for l in skel_lines if l.lstrip().startswith("{{Seite|")]
-    new_seite = [l for l in new_lines if l.lstrip().startswith("{{Seite|")]
+    # --- {{Seite}} lines (scoped to the target block's own body: sibling blocks of a
+    # multi-block page keep their Seite lines and are covered by the sibling check) ---
+    def body_of(lines, blk):
+        if not blk:
+            return lines
+        end = next((i for i in range(blk[1] + 1, len(lines)) if "{{REAutor|" in lines[i]),
+                   len(lines))
+        return lines[blk[1] + 1 : end]
+
+    skel_body = body_of(skel_lines, sblk)
+    new_body = body_of(new_lines, nblk)
+    skel_seite = [l for l in skel_body if l.lstrip().startswith("{{Seite|")]
+    new_seite = [l for l in new_body if l.lstrip().startswith("{{Seite|")]
     if skel_seite:
         positions = []
         for line in skel_seite:
-            cnt = sum(1 for l in new_lines if l == line)
+            cnt = sum(1 for l in new_body if l == line)
             check(cnt == 1, f"Seite line exactly once: {line}", f"found {cnt}×")
             if cnt == 1:
-                positions.append(new_lines.index(line))
+                positions.append(new_body.index(line))
         check(positions == sorted(positions), "Seite lines keep skeleton order")
-        n_seite_new = new.count("{{Seite|")
+        n_seite_new = "\n".join(new_body).count("{{Seite|")
         check(n_seite_new == len(skel_seite),
               "no extra {{Seite templates",
               f"{n_seite_new} in new vs {len(skel_seite)} in skeleton")
@@ -151,6 +161,18 @@ def main() -> int:
                   "generated {{Seite}} count matches column span",
                   f"{len(new_seite)} lines for span {span}")
 
+    # --- sibling blocks / everything outside the target block byte-identical ---
+    if sblk and nblk:
+        def outside(lines, blk):
+            end = next((i for i in range(blk[1] + 1, len(lines)) if "{{REAutor|" in lines[i]),
+                       len(lines) - 1)
+            rest = lines[: blk[0]] + lines[end + 1 :]
+            # blank lines around an added Anmerkungen block are not content
+            return [l for l in rest if l.strip() and l.strip() not in (
+                "== Anmerkungen (Wikisource) ==", "<references />", "<references/>")]
+        check(outside(skel_lines, sblk) == outside(new_lines, nblk),
+              "sibling blocks and page frame byte-identical")
+
     # --- REAutor + categories (cover every block on the page) ---
     skel_aut = re.findall(r"\{\{REAutor\|[^}]*\}\}", skel)
     new_aut = re.findall(r"\{\{REAutor\|[^}]*\}\}", new)
@@ -162,7 +184,9 @@ def main() -> int:
           f"{skel_cat} -> {new_cat}")
 
     # --- leftovers ---
-    check("[...]" not in new, "placeholder [...] gone")
+    # sibling unvollständig blocks may keep their own [...]; the target's must be gone
+    check(new.count("[...]") <= max(skel.count("[...]") - 1, 0),
+          "placeholder [...] gone (target block)")
     for ch, name in (("﻿", "U+FEFF BOM"), ("​", "zero-width space"),
                      ("‎", "LTR mark")):
         check(ch not in new, f"no {name}")
@@ -171,7 +195,11 @@ def main() -> int:
         after = [l for l in new_lines[nblk[1] + 1 :] if l.strip()]
         # a Nachtrag lead-in (": S. 299, 48 zum Art. ...") may precede the headword
         body_first = next((l for l in after if not l.lstrip().startswith(":")), "")
-        check(body_first.startswith("'''"),
+        # Nachtrag bodies: the ": S. N zum Art. '''X:'''" lead-in carries the bold
+        # headword and the text after it is plain; Greek headwords sit in {{Polytonisch}}
+        has_leadin = bool(after) and after[0].lstrip().startswith(":") and "Art." in after[0]
+        check(body_first.startswith("'''") or body_first.startswith("{{Polytonisch|'''")
+              or has_leadin,
               "body starts with bold headword right after REDaten", body_first[:60])
         check(not re.match(r"^RE:\S", body_first),
               "no bare RE:<lemma> heading line", body_first[:60])
