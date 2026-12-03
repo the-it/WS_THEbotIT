@@ -30,7 +30,29 @@ berger_missing_dot:
     {{REDaten
     |BAND=XVII,2
     }}
-    {{REAutor|Berger|XVII,2}}
+    {{REAutor|Adolf Berger.}}
+berger_adolf_band_supplement:
+  given: |
+    {{REDaten
+    |BAND=S VII
+    }}
+    {{REAutor|Berger}}
+  expect: |
+    {{REDaten
+    |BAND=S VII
+    }}
+    {{REAutor|Adolf Berger.}}
+berger_ernst_hugo_band:
+  given: |
+    {{REDaten
+    |BAND=I,1
+    }}
+    {{REAutor|Berger}}
+  expect: |
+    {{REDaten
+    |BAND=I,1
+    }}
+    {{REAutor|Berger|I,1}}
 nothing_to_change:
   given: |
     {{REDaten
