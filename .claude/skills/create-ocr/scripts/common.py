@@ -32,8 +32,6 @@ WIKISOURCE_API = "https://de.wikisource.org/w/api.php"
 USER_AGENT = "THEbotIT-create-ocr/1.0 (https://de.wikisource.org/wiki/Benutzer:THEbotIT)"
 EDIT_SUMMARY = ("OCR-Text von elexikon.ch eingefügt und am Scan korrekturgelesen, "
                 "Korrekturstand: unkorrigiert")
-# Author is public domain from Jan 1 of death year + 71: in year Y, died <= Y - 71.
-FREE_DEATH_YEAR = datetime.date.today().year - 71
 BODY_END_MARKERS = ("[...]", "etc. etc.")
 SEITE_RE = re.compile(r"\{\{Seite\|[^{}\n]*(?:\{\{[^{}\n]*\}\}[^{}\n]*)*\}\}")
 
@@ -96,14 +94,49 @@ def field(block_lines, name):
     return None
 
 
-def todesjahr_free(value) -> str:
-    """'' if a block's TODESJAHR allows publishing (unset/OFF or <= FREE_DEATH_YEAR), else a reason."""
-    v = (value or "").strip()
-    if v in ("", "OFF"):
+_REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", ".."))
+_AUTHORS = None
+
+
+def _repo_modules():
+    """The bot's own REDaten/REAutor/author classes, so the guards use the rules of
+    service.ws_re (public_domain.YEARS_AFTER_DEATH/BIRTH, Author.year_public_domain,
+    Article.common_free) and cannot drift from them."""
+    global _AUTHORS
+    if _REPO_ROOT not in sys.path:
+        sys.path.insert(0, _REPO_ROOT)
+    from service.ws_re.register.authors import Authors
+    from service.ws_re.template.article import Article
+    if _AUTHORS is None:
+        _AUTHORS = Authors()
+    return Article, _AUTHORS
+
+
+def block_article(lines, block_start: int, autor_line: int):
+    """Parse one REDaten block (through its {{REAutor}} line) with the bot's Article class."""
+    article_cls, _ = _repo_modules()
+    return article_cls.from_text("\n".join(lines[block_start:autor_line + 1]))
+
+
+def todesjahr_free(article) -> str:
+    """'' if the REDaten values allow publishing, else a reason. Uses Article.common_free:
+    TODESJAHR <= year - 71, GEBURTSJAHR <= year - 151 (set by COPDTask for authors with a
+    birth year only), "?" = unknown life dates => protected; KEINE_SCHÖPFUNGSHÖHE=ON => free."""
+    if article.common_free:
         return ""
-    if v.isdigit() and int(v) <= FREE_DEATH_YEAR:
-        return ""
-    return f"TODESJAHR={v} not yet public domain (needs <= {FREE_DEATH_YEAR})"
+    return (f"not yet public domain per REDaten (TODESJAHR={article['TODESJAHR'].value!r}, "
+            f"GEBURTSJAHR={article['GEBURTSJAHR'].value!r})")
+
+
+def author_years_free(article) -> bool:
+    """True if the block's {{REAutor}} is provably free: OFF (no author), or every mapped registry
+    author has year_public_domain <= current year (death + 71, else birth + 151, else 2100)."""
+    _, authors = _repo_modules()
+    reauthor = article.author
+    if reauthor.short_string.strip() == "OFF":
+        return True
+    found = authors.get_author_by_mapping(reauthor.short_string, article["BAND"].value)
+    return bool(found) and all(a.year_public_domain <= datetime.date.today().year for a in found)
 
 
 def target_info(text: str):
@@ -127,7 +160,11 @@ def target_info(text: str):
         if autor is None:
             first_reason = first_reason or "no {{REAutor}} after target block"
             continue
-        reason = todesjahr_free(field(block, "TODESJAHR")) or body_is_pristine(lines[end + 1:autor])
+        try:
+            reason = todesjahr_free(block_article(lines, start, autor))
+        except Exception as exc:  # unparsable REDaten: not eligible
+            reason = f"REDaten not parsable by Article ({exc})"
+        reason = reason or body_is_pristine(lines[end + 1:autor])
         if not reason:
             try:
                 if span_of(field(block, "SPALTE_START"), field(block, "SPALTE_END")) < 1:
