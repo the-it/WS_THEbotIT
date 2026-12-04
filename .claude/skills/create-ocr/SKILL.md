@@ -189,14 +189,21 @@ then continue with the shortest-first PetScan selection to fill out the batch si
    `NACHTRAG=ON` targets are fine — no NACHTRAG filter (`common.target_info` picks the block;
    `check_assembly.py` pairs blocks by position and finds the one that flipped).
 3. `KORREKTURSTAND=unvollständig` (still).
-4. **Legal guard, per block:** the target block's `TODESJAHR` must be unset/`OFF` or a year
-   <= current year − 71 (`common.todesjahr_free`; 1955 in 2026). A block with a later year is
-   skipped and the next eligible `unvollständig` block is tried. A page carrying a
+4. **Legal guard, per block** (built on the bot's own classes `Article`, `REAuthor`, `Authors`,
+   `Author.year_public_domain`, see `common.todesjahr_free` / `common.author_years_free`, so it follows
+   `service.ws_re.public_domain`: death + 71, else birth + 151): the target block must be free per
+   `Article.common_free`: `TODESJAHR` unset/`OFF` or <= current year − 71 (1955 in 2026), and
+   `GEBURTSJAHR` (set by the bot's COPDTask when only a birth year is known, e.g. Herbert Meyer 1890
+   → protected until 2041) unset or <= current year − 151. A block with a later year is skipped and
+   the next eligible `unvollständig` block is tried. A page carrying a
    `Kategorie:Wikisource:Gemeinfreiheit…` category is still filled when the target block has such a
    numeric free TODESJAHR, or with TODESJAHR unset/`OFF` when the target's `{{REAutor}}` resolves
-   via the author registry (`Authors.get_author_by_mapping(name, band)`) to authors whose death
-   year is <= current year − 71 (the category comes from another block). `{{REAutor|OFF}}` (no author) is always free. An unknown author or
-   missing death year leaves the category unexplained and `legal_guard.py` drops the page. Skip & report if no block passes.
+   via the author registry (`REAuthor` → `Authors.get_author_by_mapping(short_string, band)`) to
+   authors whose `year_public_domain` is <= the current year (the category comes from another
+   block). An author without death year is free once birth + 151 has passed (Karl Krause, b. 1865:
+   2016). `{{REAutor|OFF}}` (no author) is always free. An unknown author, or one with neither life
+   date, leaves the category unexplained and `legal_guard.py` drops the page. Skip & report if no
+   block passes.
 5. `VERWEIS=ON` articles are fine (tiny bodies like `'''2) s. Turba.'''`).
 6. **eLexikon source exists:** some lemmas' columns have neither OCR text nor scan on
    eLexikon (empty per-column text, no PNG, and the 4-column spread fails too). Skip them

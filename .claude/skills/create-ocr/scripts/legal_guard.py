@@ -8,22 +8,21 @@ text search misses) for every title in <batch>/selected.json. A page in a
 Wikisource:Gemeinfreiheit category is kept only when its target block is provably free
 (the category then stems from another block): a numeric TODESJAHR <= current year - 71, or,
 with TODESJAHR unset/OFF, a {{REAutor}} whose every name resolves through the author registry
-(service.ws_re.register.authors) to authors with a known death year <= current year - 71.
+(service.ws_re.register.authors) to authors that are free by the bot's own rule
+(Author.year_public_domain: death + 71, else birth + 151).
 {{REAutor|OFF}} means no author, so no copyright applies and the page is kept.
-An unknown author or missing death year drops the page.
+An unknown author, or one with neither death nor birth year, drops the page.
 Drops are removed from selected.json and recorded in skipped.json. Exit 1 if any.
 """
 import argparse
 import json
 import os
-import re
-import sys
 import time
 import urllib.parse
 import urllib.request
 
-from common import (FREE_DEATH_YEAR, USER_AGENT, WIKISOURCE_API, add_skips, load_json,
-                    save_json, target_info)
+from common import (USER_AGENT, WIKISOURCE_API, add_skips, author_years_free, block_article,
+                    load_json, save_json, target_info)
 
 
 def categories(titles):
@@ -44,47 +43,20 @@ def categories(titles):
     return cats
 
 
-_AUTHORS = None
-
-
-def _authors():
-    """Author registry (service.ws_re.register.authors), loaded once from the repo root."""
-    global _AUTHORS
-    if _AUTHORS is None:
-        sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "..")))
-        from service.ws_re.register.authors import Authors
-        _AUTHORS = Authors()
-    return _AUTHORS
-
-
-def _autor_free(info) -> bool:
-    """True if every name in the target's {{REAutor|…}} resolves to a registry author with a
-    known death year <= FREE_DEATH_YEAR. Unknown name or missing death year => False."""
-    line = info["lines"][info["autor_line"]]
-    m = re.search(r"\{\{REAutor\|([^{}]*)\}\}", line)
-    names = [n.strip() for n in m.group(1).split("|") if n.strip()] if m else []
-    if not names:
-        return False
-    if names == ["OFF"]:
-        return True  # {{REAutor|OFF}}: no author, no copyright
-    for name in names:
-        found = _authors().get_author_by_mapping(name, info["band"])
-        if not found or any(a.death is None or a.death > FREE_DEATH_YEAR for a in found):
-            return False
-    return True
-
-
 def _target_free(text) -> bool:
-    """True if the target block is provably public domain: a numeric TODESJAHR <= cutoff, or
-    (TODESJAHR unset/OFF) a REAutor that resolves via the author registry to free authors."""
+    """True if the target block is provably public domain. Uses the bot's own classes
+    (common.block_article = Article/REAuthor, Authors, Author.year_public_domain): a numeric
+    TODESJAHR (target_info already required Article.common_free), else with TODESJAHR
+    unset/OFF a {{REAutor}} whose registry authors are all free by death + 71 or, with only a
+    birth year known, birth + 151. OFF means no author. Unknown author => not free."""
     try:
         info = target_info(text)
-    except (ValueError, TypeError):
+        article = block_article(info["lines"], info["block_start"], info["autor_line"])
+    except Exception:
         return False
-    v = (info["todesjahr"] or "").strip()
-    if v.isdigit():
-        return int(v) <= FREE_DEATH_YEAR
-    return _autor_free(info)
+    if (article["TODESJAHR"].value or "").strip().isdigit():
+        return True
+    return author_years_free(article)
 
 
 def main() -> int:
