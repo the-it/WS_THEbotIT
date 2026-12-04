@@ -38,7 +38,10 @@ def ref_audit(text: str) -> str:
     refs = text.rfind("<references")
     if refs < 0:
         return "has <ref> but no <references /> block"
-    if refs < text.rfind("{{REAutor|"):
+    # multi-block pages: the block holding the first <ref> must be followed by the
+    # <references /> block (later sibling blocks may come after it)
+    first_ref = text.replace("<references", "<REFERENCES").find("<ref")
+    if refs < text.find("{{REAutor|", first_ref):
         return "<references /> block sits before {{REAutor}} (move it after)"
     return ""
 

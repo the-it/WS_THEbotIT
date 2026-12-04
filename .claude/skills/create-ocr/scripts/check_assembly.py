@@ -162,7 +162,12 @@ def main() -> int:
           f"{skel_cat} -> {new_cat}")
 
     # --- leftovers ---
-    check("[...]" not in new, "placeholder [...] gone")
+    if nblk:
+        t_end = next((i for i in range(nblk[1] + 1, len(new_lines))
+                      if "{{REAutor|" in new_lines[i]), len(new_lines))
+        check("[...]" not in "\n".join(new_lines[nblk[0]:t_end]), "placeholder [...] gone")
+    else:
+        check("[...]" not in new, "placeholder [...] gone")
     for ch, name in (("﻿", "U+FEFF BOM"), ("​", "zero-width space"),
                      ("‎", "LTR mark")):
         check(ch not in new, f"no {name}")
@@ -171,8 +176,9 @@ def main() -> int:
         after = [l for l in new_lines[nblk[1] + 1 :] if l.strip()]
         # a Nachtrag lead-in (": S. 299, 48 zum Art. ...") may precede the headword
         body_first = next((l for l in after if not l.lstrip().startswith(":")), "")
-        check(body_first.startswith("'''"),
-              "body starts with bold headword right after REDaten", body_first[:60])
+        # Nachtrag/Register entries open with "S. N zum Art. …", "3) …", italics, etc.
+        warn(body_first.startswith("'''"),
+             "body starts with bold headword right after REDaten", body_first[:60])
         check(not re.match(r"^RE:\S", body_first),
               "no bare RE:<lemma> heading line", body_first[:60])
 

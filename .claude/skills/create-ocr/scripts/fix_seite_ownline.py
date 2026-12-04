@@ -16,11 +16,13 @@ import os
 from common import SEITE_RE
 
 
-def fix(text: str):
+def fix(text: str, skel_lines: frozenset = frozenset()):
     out, moved = [], []
     for line in text.split("\n"):
         stripped = line.strip()
-        if not SEITE_RE.search(line) or SEITE_RE.fullmatch(stripped):
+        # lines copied verbatim from the skeleton (published sibling blocks) stay as they are
+        if (not SEITE_RE.search(line) or SEITE_RE.fullmatch(stripped)
+                or line in skel_lines):
             out.append(line)
             continue
         pos = 0
@@ -45,7 +47,12 @@ def main() -> int:
     for path in sorted(glob.glob(os.path.join(args.batch, "out", "*.wikitext"))):
         with open(path, encoding="utf-8") as fh:
             text = fh.read()
-        new, moved = fix(text)
+        skel_path = os.path.join(args.batch, "skel_ref", os.path.basename(path))
+        skel_lines = frozenset()
+        if os.path.exists(skel_path):
+            with open(skel_path, encoding="utf-8") as fh:
+                skel_lines = frozenset(fh.read().split("\n"))
+        new, moved = fix(text, skel_lines)
         if not moved:
             continue
         changed += 1
