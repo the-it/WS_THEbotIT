@@ -7,7 +7,8 @@ from pywikibot import FilePage
 from pywikibot.exceptions import APIError
 from pywikibot.site import BaseSite
 
-from service.ws_re.register.authors import Authors
+from service.ws_re.register.lemma import Lemma
+from service.ws_re.register.registers import Registers
 from service.ws_re.register.statistic.base import (
     AREA_OPACITY,
     CHART_PALETTE,
@@ -59,14 +60,14 @@ class ProofReadPicture:
         """Every year gets its own picture on Commons, showing the state of the day of the last upload."""
         return f"Pauly-Wissowa stats overview {year}.png"
 
-    def __init__(self, commons: BaseSite, logger: WikiLogger, day: date | None = None):
+    def __init__(self, commons: BaseSite, logger: WikiLogger, registers: Registers, day: date | None = None):
         """
         :param day: the picture shows the proof read state of every lemma at the end of this day, default today.
             The years to the public domain count from the year of the day too.
         """
         self.commons = commons
         self.logger = logger
-        self.authors = Authors()
+        self.registers = registers
         self.day = day or datetime.now().date()
 
     @staticmethod
@@ -99,19 +100,12 @@ class ProofReadPicture:
                 raise
             self.logger.info(f"{file_name} is up to date.")
 
-    def _public_domain_year(self, lemma: dict, volume_name: str) -> int:
+    @staticmethod
+    def _public_domain_year(lemma: Lemma) -> int:
         """The year the lemma enters the public domain, 0 if it has no known authors or no creative height."""
-        if lemma.get("no_creative_height"):
+        if lemma.no_creative_height:
             return 0
-        max_pd_year = 0
-        for chapter in lemma.get("chapters", []):
-            author_name = chapter.get("author")
-            if not author_name:
-                continue
-            for mapped in self.authors.get_author_by_mapping(author_name, volume_name):
-                if mapped.year_public_domain:
-                    max_pd_year = max(max_pd_year, mapped.year_public_domain)
-        return max_pd_year
+        return lemma.get_public_domain_year()
 
     @staticmethod
     def _color_protected(years_to_public_domain: int) -> Color:
@@ -122,7 +116,7 @@ class ProofReadPicture:
         fade = min(max(years_to_public_domain - 1, 0) / (PROTECTED_GRADIENT_YEARS - 1), 1.0)
         return mix_with_white(CHART_PALETTE[0], AREA_OPACITY - fade * (AREA_OPACITY - OPACITY_PROTECTED_LATEST))
 
-    def _color_for_lemma(self, lemma: dict, volume_name: str) -> Color:
+    def _color_for_lemma(self, lemma: Lemma) -> Color:
         proof_read = state_at(history_entries(lemma), self.day)
         if proof_read == 3:
             return COLOR_FERTIG
@@ -131,21 +125,19 @@ class ProofReadPicture:
         if proof_read == 1:
             return COLOR_UNKORRIGIERT
         if proof_read == 0:
-            years_to_public_domain = self._public_domain_year(lemma, volume_name) - self.day.year
+            years_to_public_domain = self._public_domain_year(lemma) - self.day.year
             if years_to_public_domain > 0:
                 return self._color_protected(years_to_public_domain)
             return COLOR_ERFASST
         return COLOR_BLACK
 
-    def _build_row_articles(
-        self, lemmas: list[dict], start_column: int, length: int, volume_name: str
-    ) -> list[list[Color]]:
+    def _build_row_articles(self, lemmas: list[Lemma], start_column: int, length: int) -> list[list[Color]]:
         colors: dict[int, Color] = {}
         articles_per_column: list[list[Color]] = []
         for indices in lemmas_per_column(lemmas, start_column, length):
             for index in indices:
                 if index not in colors:
-                    colors[index] = self._color_for_lemma(lemmas[index], volume_name)
+                    colors[index] = self._color_for_lemma(lemmas[index])
             articles_per_column.append([colors[index] for index in indices])
         return articles_per_column
 
@@ -170,7 +162,7 @@ class ProofReadPicture:
     def create(self, output_path: Path) -> None:
         """Picture of all volumes, one line per volume, every column one pixel wide."""
         rows: list[Row] = []
-        for volume, lemmas in load_volume_lemmas():
+        for volume, lemmas in load_volume_lemmas(self.registers):
             start_column = volume.start_column
             end_column = volume.end_column
             if start_column is None or end_column is None:
@@ -180,7 +172,7 @@ class ProofReadPicture:
                 (
                     volume.name,
                     start_column,
-                    self._build_row_articles(lemmas, start_column, length, volume.name),
+                    self._build_row_articles(lemmas, start_column, length),
                 )
             )
         self._draw(rows, output_path, 1)
@@ -192,13 +184,13 @@ class ProofReadPicture:
         no gridlines. The columns are widened, so the picture gets the ratio of the picture of all volumes
         (VOLUME_PICTURE_RATIO).
         """
-        for volume, lemmas in load_volume_lemmas():
+        for volume, lemmas in load_volume_lemmas(self.registers):
             if volume.name != volume_name:
                 continue
             if volume.start_column is None or volume.end_column is None:
                 raise ValueError(f"The columns of {volume_name} are unknown.")
             length = volume.end_column - volume.start_column + 1
-            articles = self._build_row_articles(lemmas, volume.start_column, length, volume.name)
+            articles = self._build_row_articles(lemmas, volume.start_column, length)
             rows: list[Row] = [
                 (
                     str(volume.start_column + offset),
