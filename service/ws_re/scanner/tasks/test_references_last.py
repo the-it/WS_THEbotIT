@@ -57,6 +57,15 @@ class TestREFLTask(TaskTestCase):
         compare({"success": True, "changed": True}, result)
         compare(self._normalized(f"{ARTICLE_1}\n{ARTICLE_2}\n{old}"), str(re_page))
 
+    def test_limited_to_max_changes_per_run(self):
+        task = REFLTask(None, self.logger)
+        text = f"{ARTICLE_1}\n{BLOCK}\n{ARTICLE_2}"
+        for _ in range(REFLTask.MAX_CHANGES):
+            self.page_mock.text = text
+            compare({"success": True, "changed": True}, task.run(RePage(self.page_mock)))
+        self.page_mock.text = text
+        compare({"success": True, "changed": False}, task.run(RePage(self.page_mock)))
+
     def test_duplicate_block_removed(self):
         result, re_page = self._run(f"{ARTICLE_1}\n{BLOCK}\n{ARTICLE_2}\n{BLOCK}")
         compare({"success": True, "changed": True}, result)
