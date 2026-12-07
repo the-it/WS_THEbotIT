@@ -39,7 +39,11 @@ class REFLTask(ReScannerTask):
         found_block = ""
         for idx in misplaced:
             text = items[idx]
+            if not isinstance(text, str):
+                continue
             match = REFERENCES_BLOCK.search(text)
+            if not match:
+                continue
             if not found_block:
                 found_block = match.group(0).strip()
             cleaned = (text[: match.start()] + text[match.end() :]).strip()
