@@ -4,6 +4,7 @@ from unittest import mock
 
 from testfixtures import compare
 
+from service.ws_re.register.registers import Registers
 from service.ws_re.register.statistic.chart import (
     ARTICLE_CHART,
     ARTICLE_DETAIL_CHART,
@@ -19,18 +20,18 @@ from service.ws_re.register.statistic.chart import (
     _quarter_ends,
     _sundays,
 )
-from service.ws_re.register.test_base import BaseTestRegister, copy_tst_data
+from service.ws_re.register.test_base import BaseTestRegister, copy_tst_data, make_lemma
 from service.ws_re.volumes import Volume
 
 LEMMAS = [
     # created as unkorrigiert, later fertig (skipped korrigiert)
-    {"lemma": "a", "history": {"1": "070201", "3": "070815"}},
+    make_lemma({"lemma": "a", "history": {"1": "070201", "3": "070815"}}),
     # created after the first quarter
-    {"lemma": "b", "history": {"0": "070401"}},
+    make_lemma({"lemma": "b", "history": {"0": "070401"}}),
     # dropped back: the higher states were deleted, korrigiert carries the date of the drop
-    {"lemma": "c", "history": {"0": "070101", "2": "071001"}},
+    make_lemma({"lemma": "c", "history": {"0": "070101", "2": "071001"}}),
     # never created
-    {"lemma": "d"},
+    make_lemma({"lemma": "d"}),
 ]
 # volume without known columns
 VOLUMES = [(Volume(name="R", year=1980, data_item="Q9"), LEMMAS)]
@@ -39,11 +40,11 @@ COLUMN_VOLUMES = [
     (
         Volume(name="I,1", year=1893, data_item="Q1", start_column="1", end_column="6"),
         [
-            {"lemma": "a", "history": {"1": "070201", "3": "070815"}, "chapters": [{"start": 1, "end": 3}]},
-            {"lemma": "b", "history": {"0": "070401"}, "chapters": [{"start": 3, "end": 3}]},
-            {"lemma": "e", "history": {"2": "070101"}, "chapters": [{"start": 3, "end": 3}]},
-            {"lemma": "c", "history": {"0": "070101", "2": "071001"}, "chapters": [{"start": 4, "end": 5}]},
-            {"lemma": "d", "chapters": [{"start": 6, "end": 6}]},
+            make_lemma({"lemma": "a", "history": {"1": "070201", "3": "070815"}, "chapters": [{"start": 1, "end": 3}]}),
+            make_lemma({"lemma": "b", "history": {"0": "070401"}, "chapters": [{"start": 3, "end": 3}]}),
+            make_lemma({"lemma": "e", "history": {"2": "070101"}, "chapters": [{"start": 3, "end": 3}]}),
+            make_lemma({"lemma": "c", "history": {"0": "070101", "2": "071001"}, "chapters": [{"start": 4, "end": 5}]}),
+            make_lemma({"lemma": "d", "chapters": [{"start": 6, "end": 6}]}),
         ],
     )
 ]
@@ -110,7 +111,7 @@ class TestHistoryChart(BaseTestRegister):
         compare([(lemma, 1.0) for lemma in LEMMAS], _article_weights(VOLUMES))
 
     def test_column_weights(self):
-        weights = {lemma["lemma"]: round(weight, 3) for lemma, weight in _column_weights(COLUMN_VOLUMES)}
+        weights = {lemma.lemma: round(weight, 3) for lemma, weight in _column_weights(COLUMN_VOLUMES)}
         # column 3 is shared by a, b and e
         compare({"a": 2.333, "b": 0.333, "e": 0.333, "c": 2.0, "d": 1.0}, weights)
 
@@ -119,7 +120,10 @@ class TestHistoryChart(BaseTestRegister):
 
     def test_column_weights_skips_lemmas_outside_of_the_volume(self):
         volume = Volume(name="I,1", year=1893, data_item="Q1", start_column="1", end_column="2")
-        lemmas = [{"lemma": "a", "chapters": [{"start": 1, "end": 2}]}, {"lemma": "b", "chapters": [{"start": 5}]}]
+        lemmas = [
+            make_lemma({"lemma": "a", "chapters": [{"start": 1, "end": 2}]}),
+            make_lemma({"lemma": "b", "chapters": [{"start": 5}]}),
+        ]
         compare([(lemmas[0], 2.0)], _column_weights([(volume, lemmas)]))
 
     def test_build_rows_articles(self):
@@ -151,7 +155,9 @@ class TestHistoryChart(BaseTestRegister):
         )
 
     def test_create_data(self):
-        volumes = [(Volume(name="R", year=1980, data_item="Q9"), [{"lemma": "a", "history": {"3": "070101"}}])]
+        volumes = [
+            (Volume(name="R", year=1980, data_item="Q9"), [make_lemma({"lemma": "a", "history": {"3": "070101"}})])
+        ]
         data = ARTICLE_CHART.create_data(volumes, date(2007, 2, 1))
         compare("CC0-1.0", data["license"])
         # order of the palette of the chart renderer: blue, yellow, red, teal
@@ -264,13 +270,13 @@ class TestHistoryCharts(BaseTestRegister):
         volume = Volume(name="I,1", year=1893, data_item="Q1", start_column="1", end_column="10")
         wiki, commons = mock.Mock(), mock.Mock()
         with (
-            mock.patch("service.ws_re.register.statistic.base.Volumes") as volumes_mock,
+            mock.patch("service.ws_re.register.registers.Volumes") as volumes_mock,
             mock.patch("service.ws_re.register.statistic.chart.Page") as page_mock,
             mock.patch("service.ws_re.register.statistic.chart.save_json_page") as save_json_mock,
             mock.patch("service.ws_re.register.statistic.chart.save_page") as save_mock,
         ):
             volumes_mock.return_value.all_volumes = [volume]
-            HistoryCharts(wiki, commons, mock.Mock()).update(date(2008, 2, 1))
+            HistoryCharts(wiki, commons, mock.Mock(), Registers()).update(date(2008, 2, 1))
         stats = "Data:Pauly-Wissowa/stats"
         statistic_page = "Paulys Realencyclopädie der classischen Altertumswissenschaft/Statistik"
         compare(

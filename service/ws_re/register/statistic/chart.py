@@ -6,6 +6,8 @@ from datetime import date, timedelta
 from pywikibot import Page
 from pywikibot.site import BaseSite
 
+from service.ws_re.register.lemma import Lemma
+from service.ws_re.register.registers import Registers
 from service.ws_re.register.statistic.base import (
     AREA_OPACITY,
     CHART_PALETTE,
@@ -47,8 +49,8 @@ def _area_color(color: str) -> str:
     return _hex(mix_with_white(color, AREA_OPACITY))
 
 
-VolumeLemmas = list[tuple[Volume, list[dict]]]
-WeightedLemmas = list[tuple[dict, float]]
+VolumeLemmas = list[tuple[Volume, list[Lemma]]]
+WeightedLemmas = list[tuple[Lemma, float]]
 
 
 def _article_weights(volumes: VolumeLemmas) -> WeightedLemmas:
@@ -274,14 +276,15 @@ def chart_groups(year: int, volume_name: str | None = None) -> tuple[tuple[Histo
 class HistoryCharts:
     """Maintains the history charts on Commons and the statistic pages on wikisource, that embed them."""
 
-    def __init__(self, wiki: BaseSite, commons: BaseSite, logger: WikiLogger):
+    def __init__(self, wiki: BaseSite, commons: BaseSite, logger: WikiLogger, registers: Registers):
         self.wiki = wiki
         self.commons = commons
         self.logger = logger
+        self.registers = registers
 
     def update(self, today: date) -> None:
         self.logger.info("Update the history charts.")
-        volumes = list(load_volume_lemmas())
+        volumes = list(load_volume_lemmas(self.registers))
         save_page(
             Page(self.wiki, f"Vorlage:{NAVIGATION_TEMPLATE}"),
             self.create_navigation([volume.name for volume, _ in volumes], today.year),

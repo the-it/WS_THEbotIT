@@ -3,11 +3,20 @@ import contextlib
 import os
 import shutil
 from pathlib import Path
-from unittest import TestCase
+from unittest import TestCase, mock
 
+from service.ws_re.register.authors import Authors
+from service.ws_re.register.lemma import Lemma, LemmaDict
 from service.ws_re.register.repo import DataRepo
+from service.ws_re.volumes import Volume
 
 PATH_MOCK_DATA = Path(__file__).parent.joinpath("mock_data")
+
+
+def make_lemma(lemma_dict: LemmaDict, volume_name: str = "I,1", authors: Authors | None = None) -> Lemma:
+    """A Lemma from the dict of a register file, the name is optional. Authors are mocked by default."""
+    volume = Volume(name=volume_name, year=1893, data_item="Q1")
+    return Lemma.from_dict({"lemma": "lemma", **lemma_dict}, volume, authors or mock.Mock())
 
 
 def copy_tst_data(source: str, destination: str):

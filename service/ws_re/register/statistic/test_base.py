@@ -4,6 +4,7 @@ from unittest import mock
 import pytest
 from testfixtures import compare
 
+from service.ws_re.register.registers import Registers
 from service.ws_re.register.statistic.base import (
     CATEGORY,
     SUMMARY,
@@ -19,7 +20,7 @@ from service.ws_re.register.statistic.base import (
     state_at,
     statistic_volume_names,
 )
-from service.ws_re.register.test_base import BaseTestRegister, copy_tst_data
+from service.ws_re.register.test_base import BaseTestRegister, copy_tst_data, make_lemma
 from service.ws_re.volumes import Volume
 
 
@@ -36,9 +37,9 @@ class TestLoadVolumeLemmas(BaseTestRegister):
         copy_tst_data("I_1_alpha", "I_1")
         present = Volume(name="I,1", year=1893, data_item="Q1")
         missing = Volume(name="II,1", year=1896, data_item="Q2")
-        with mock.patch("service.ws_re.register.statistic.base.Volumes") as volumes_mock:
+        with mock.patch("service.ws_re.register.registers.Volumes") as volumes_mock:
             volumes_mock.return_value.all_volumes = [present, missing]
-            result = list(load_volume_lemmas())
+            result = list(load_volume_lemmas(Registers()))
         compare(1, len(result))
         compare(present, result[0][0])
         compare(True, len(result[0][1]) > 0)
@@ -49,9 +50,9 @@ class TestStatisticVolumes(BaseTestRegister):
         copy_tst_data("I_1_alpha", "I_1")
         present = Volume(name="I,1", year=1893, data_item="Q1")
         missing = Volume(name="II,1", year=1896, data_item="Q2")
-        with mock.patch("service.ws_re.register.statistic.base.Volumes") as volumes_mock:
+        with mock.patch("service.ws_re.register.registers.Volumes") as volumes_mock:
             volumes_mock.return_value.all_volumes = [present, missing]
-            compare(["I,1"], statistic_volume_names())
+            compare(["I,1"], statistic_volume_names(Registers()))
 
 
 def test_past_years_end_before_the_current_year():
@@ -65,10 +66,10 @@ class TestHistory:
         compare(date(2013, 3, 5), parse_datestamp("130305"))
 
     def test_history_entries(self):
-        lemma = {"history": {"2": "120601", "0": "100101"}}
+        lemma = make_lemma({"history": {"2": "120601", "0": "100101"}})
         compare([(date(2010, 1, 1), 0), (date(2012, 6, 1), 2)], history_entries(lemma))
-        compare([], history_entries({}))
-        compare([], history_entries({"history": None}))
+        compare([], history_entries(make_lemma({})))
+        compare([], history_entries(make_lemma({"history": None})))
 
     def test_state_at(self):
         history = [(date(2010, 1, 1), 0), (date(2012, 6, 1), 2), (date(2015, 1, 1), 3)]
@@ -80,18 +81,18 @@ class TestHistory:
 
     def test_current_state(self):
         # dropped back: the higher states were deleted, korrigiert carries the date of the drop
-        compare(2, current_state({"history": {"0": "070101", "2": "071001"}}))
-        compare(None, current_state({"lemma": "never created"}))
+        compare(2, current_state(make_lemma({"history": {"0": "070101", "2": "071001"}})))
+        compare(None, current_state(make_lemma({"lemma": "never created"})))
 
 
 class TestLemmasPerColumn:
     def test_shared_and_open_ended(self):
         lemmas = [
-            {"lemma": "a", "chapters": [{"start": 1, "end": 2}]},
-            {"lemma": "no chapters", "chapters": []},
+            make_lemma({"lemma": "a", "chapters": [{"start": 1, "end": 2}]}),
+            make_lemma({"lemma": "no chapters", "chapters": []}),
             # open ended, extends up to the column before the next lemma
-            {"lemma": "b", "chapters": [{"start": 2}]},
-            {"lemma": "c", "chapters": [{"start": 4, "end": 4}]},
+            make_lemma({"lemma": "b", "chapters": [{"start": 2}]}),
+            make_lemma({"lemma": "c", "chapters": [{"start": 4, "end": 4}]}),
         ]
         compare([[0], [0, 2], [2], [3], []], lemmas_per_column(lemmas, 1, 5))
 

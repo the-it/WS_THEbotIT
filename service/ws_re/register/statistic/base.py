@@ -6,8 +6,9 @@ from string import Template
 
 from pywikibot import Page
 
-from service.ws_re.register.repo import DataRepo
-from service.ws_re.volumes import Volume, Volumes
+from service.ws_re.register.lemma import Lemma
+from service.ws_re.register.registers import Registers
+from service.ws_re.volumes import Volume
 from tools.bots.logger import WikiLogger
 
 SUMMARY = "Bearbeitungsstand aktualisiert"
@@ -64,14 +65,14 @@ def parse_datestamp(datestamp: str) -> date:
     return date(2000 + int(datestamp[0:2]), int(datestamp[2:4]), int(datestamp[4:6]))
 
 
-def history_entries(lemma: dict) -> list[tuple[date, int]]:
+def history_entries(lemma: Lemma) -> list[tuple[date, int]]:
     """
     The history of a lemma records the date each proof read state was entered. If the lemma dropped back to a lower
     state, the higher states were deleted.
 
     :return: entries of the history as (date, state) sorted chronologically
     """
-    history = lemma.get("history") or {}
+    history = lemma.history or {}
     return sorted((parse_datestamp(datestamp), int(state)) for state, datestamp in history.items())
 
 
@@ -90,20 +91,15 @@ def state_at(entries: list[tuple[date, int]], day: date) -> int | None:
     return state
 
 
-def current_state(lemma: dict) -> int | None:
+def current_state(lemma: Lemma) -> int | None:
     """The current proof read state of the lemma according to its history, None if the article doesn't exist."""
     return state_at(history_entries(lemma), date.max)
 
 
-def load_volume_lemmas() -> Generator[tuple[Volume, list[dict]]]:
+def load_volume_lemmas(registers: Registers) -> Generator[tuple[Volume, list[Lemma]]]:
     """Yields every volume together with the lemmas of its register, volumes without a register are skipped."""
-    data_path = DataRepo().get_data_path()
-    for volume in Volumes().all_volumes:
-        json_file = data_path.joinpath(f"{volume.file_name}.json")
-        if not json_file.exists():
-            continue
-        with open(json_file, "r", encoding="utf-8") as fp:
-            yield volume, json.load(fp)
+    for register in registers.volumes.values():
+        yield register.volume, register.lemmas
 
 
 def past_years(current_year: int) -> range:
@@ -111,12 +107,12 @@ def past_years(current_year: int) -> range:
     return range(FIRST_YEAR, current_year)
 
 
-def statistic_volume_names() -> list[str]:
+def statistic_volume_names(registers: Registers) -> list[str]:
     """Names of all volumes with a register, every one of them gets a statistic page and a picture."""
-    return [volume.name for volume, _ in load_volume_lemmas()]
+    return [volume.name for volume, _ in load_volume_lemmas(registers)]
 
 
-def lemmas_per_column(lemmas: list[dict], start_column: int, length: int) -> list[list[int]]:
+def lemmas_per_column(lemmas: list[Lemma], start_column: int, length: int) -> list[list[int]]:
     """
     Distributes the lemmas of a volume over its columns. A lemma spans from the first start to the last end of its
     chapters. If its last chapter has no end, the lemma extends up to the column before the next lemma.
@@ -127,13 +123,13 @@ def lemmas_per_column(lemmas: list[dict], start_column: int, length: int) -> lis
     """
     spans: list[list] = []
     for index, lemma in enumerate(lemmas):
-        chapters = lemma.get("chapters", [])
+        chapters = lemma.chapter_objects
         if not chapters:
             continue
-        first = min(chapter["start"] for chapter in chapters)
-        last = max(chapter.get("end", chapter["start"]) for chapter in chapters)
-        last_chapter = max(chapters, key=lambda chapter: chapter["start"])
-        open_ended = last_chapter.get("end") is None
+        first = min(chapter.start for chapter in chapters)
+        last = max(chapter.end if chapter.end is not None else chapter.start for chapter in chapters)
+        last_chapter = max(chapters, key=lambda chapter: chapter.start)
+        open_ended = last_chapter.end is None
         spans.append([first, last, index, open_ended])
 
     spans.sort(key=lambda span: span[0])
