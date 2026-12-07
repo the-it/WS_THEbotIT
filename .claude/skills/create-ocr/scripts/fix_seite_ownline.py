@@ -24,6 +24,7 @@ def fix(text: str, keep=frozenset()):
     out, moved = [], []
     for line in text.split("\n"):
         stripped = line.strip()
+        # lines copied verbatim from the skeleton (published sibling blocks) stay as they are
         if line in keep or not SEITE_RE.search(line) or SEITE_RE.fullmatch(stripped):
             out.append(line)
             continue

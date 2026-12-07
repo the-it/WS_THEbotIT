@@ -184,9 +184,12 @@ def main() -> int:
           f"{skel_cat} -> {new_cat}")
 
     # --- leftovers ---
-    # sibling unvollständig blocks may keep their own [...]; the target's must be gone
-    check(new.count("[...]") <= max(skel.count("[...]") - 1, 0),
-          "placeholder [...] gone (target block)")
+    if nblk:
+        t_end = next((i for i in range(nblk[1] + 1, len(new_lines))
+                      if "{{REAutor|" in new_lines[i]), len(new_lines))
+        check("[...]" not in "\n".join(new_lines[nblk[0]:t_end]), "placeholder [...] gone")
+    else:
+        check("[...]" not in new, "placeholder [...] gone")
     for ch, name in (("﻿", "U+FEFF BOM"), ("​", "zero-width space"),
                      ("‎", "LTR mark")):
         check(ch not in new, f"no {name}")
@@ -195,12 +198,9 @@ def main() -> int:
         after = [l for l in new_lines[nblk[1] + 1 :] if l.strip()]
         # a Nachtrag lead-in (": S. 299, 48 zum Art. ...") may precede the headword
         body_first = next((l for l in after if not l.lstrip().startswith(":")), "")
-        # Nachtrag bodies: the ": S. N zum Art. '''X:'''" lead-in carries the bold
-        # headword and the text after it is plain; Greek headwords sit in {{Polytonisch}}
-        has_leadin = bool(after) and after[0].lstrip().startswith(":") and "Art." in after[0]
-        check(body_first.startswith("'''") or body_first.startswith("{{Polytonisch|'''")
-              or has_leadin,
-              "body starts with bold headword right after REDaten", body_first[:60])
+        # Nachtrag/Register entries open with "S. N zum Art. …", "3) …", italics, etc.
+        warn(body_first.startswith("'''"),
+             "body starts with bold headword right after REDaten", body_first[:60])
         check(not re.match(r"^RE:\S", body_first),
               "no bare RE:<lemma> heading line", body_first[:60])
 

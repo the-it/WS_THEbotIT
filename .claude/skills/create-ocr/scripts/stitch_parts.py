@@ -32,8 +32,10 @@ def stitch(skel: str, parts: list) -> str:
     info = target_info(skel)
     lines = info["lines"]
     block_end, body_end = info["body_start"], info["autor_line"]
+    # flip only inside the target block (earlier sibling blocks may be unvollständig too)
     head = [ln.replace("|KORREKTURSTAND=unvollständig", "|KORREKTURSTAND=unkorrigiert")
-            for ln in lines[:block_end]]
+            if info["block_start"] <= i < block_end else ln
+            for i, ln in enumerate(lines[:block_end])]
     lead_in = [ln for ln in info["body"] if ln.lstrip().startswith(":") and "zum Art." in ln]
     tail = lines[body_end:]
     joined = "\n".join(p.strip("\n") for p in parts)
