@@ -32,7 +32,8 @@ class AuthorCrawler:
 
     @staticmethod
     def _split_mappings(mapping: str) -> list[str]:
-        mapping = re.sub(r"^return \{\n", "", mapping)
+        # the module may indent its first line
+        mapping = re.sub(r"^\s*return \{\s*\n", "", mapping)
         mapping = re.sub(r"\}\s?$", "", mapping)
         splitted_mapping = mapping.split("\n[")
         splitted_mapping = ["[" + mapping.strip().strip(",").lstrip("[") for mapping in splitted_mapping]

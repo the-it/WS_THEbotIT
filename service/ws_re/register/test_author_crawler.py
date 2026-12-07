@@ -116,6 +116,12 @@ class TestAuthorCrawler(TestCase):
         }
         compare(expect, self.crawler.get_mapping(test_str))
 
+    def test_get_mapping_indented_return(self):
+        # the module on the wiki starts with an indented "return {"
+        test_str = '\treturn {\n["Karlhans Abel."] = "Karlhans Abel",\n\n["Zwicker."] = "Johannes Zwicker"\n}'
+        expect = {"Karlhans Abel.": "Karlhans Abel", "Zwicker.": "Johannes Zwicker"}
+        compare(expect, self.crawler.get_mapping(test_str))
+
     def test_get_mapping_nagl(self):
         # Full "Nagl." mapping from Modul:RE/Autoren. It exercises two parsing hazards that
         # broke the crawl:
