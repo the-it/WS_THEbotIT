@@ -17,18 +17,12 @@ class REFLTask(ReScannerTask):
     The references block (== Anmerkungen (Wikisource) == <references />) belongs at the very end of the page.
     If it got caught between two articles, move it behind the last article.
 
-    Scoped to MAX_CHANGES pages per run (one run per night), the task instance lives for one run.
+    Scoped to 20 changed pages per run (one run per night).
     """
 
     MAX_CHANGES = 20
 
-    def __init__(self, *args, **kwargs):
-        self.changes = 0
-        super().__init__(*args, **kwargs)
-
     def task(self):
-        if self.changes >= self.MAX_CHANGES:
-            return
         items = self.re_page._article_list  # pylint: disable=protected-access
         # the references have to be placed behind the last content, trailing category strings don't count
         last_content = max(
@@ -56,7 +50,6 @@ class REFLTask(ReScannerTask):
         if not block_at_end:
             items.insert(last_content + 1, found_block)
         self.re_page.clean_articles()
-        self.changes += 1
 
     @staticmethod
     def _has_block(item: Article | str) -> bool:

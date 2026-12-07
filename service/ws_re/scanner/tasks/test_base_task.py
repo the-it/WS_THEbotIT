@@ -73,6 +73,27 @@ class TestReScannerTask(TaskTestCase):
         self.assertTrue(result["success"])
         self.assertTrue(result["changed"])
 
+    class LIMITask(ReScannerTask):
+        MAX_CHANGES = 2
+
+        def task(self):
+            self.re_page[0].text = "text2"
+
+    def test_max_changes(self):
+        with self.LIMITask(None, self.logger) as task:
+            for expected_changed in (True, True, False, False):
+                self.page_mock.text = "{{REDaten}}\ntext\n{{REAutor|Autor.}}"
+                result = task.run(RePage(self.page_mock))
+                compare({"success": True, "changed": expected_changed}, result)
+        compare(2, task.changes)
+        compare(2, len(task.processed_pages))
+
+    def test_no_max_changes_by_default(self):
+        with self.MINIAlterTask(None, self.logger) as task:
+            for _ in range(30):
+                self.page_mock.text = "{{REDaten}}\ntext\n{{REAutor|Autor.}}"
+                compare({"success": True, "changed": True}, task.run(RePage(self.page_mock)))
+
     class EXCETask(ReScannerTask):
         def task(self):
             raise Exception("Buuuh")  # noqa: TRY002 -- deliberately generic, exercises the broad except Exception

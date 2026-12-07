@@ -13,12 +13,17 @@ CHANGED = "changed"
 
 
 class ReScannerTask:
+    # maximum of pages this task is allowed to change per run (the task instance lives for one run),
+    # None means unlimited
+    MAX_CHANGES: int | None = None
+
     def __init__(self, wiki: pywikibot.site.BaseSite, logger: WikiLogger, debug: bool = True):
         self.wiki = wiki
         self.debug = debug
         self.logger = logger
         self.re_page: RePage
         self.processed_pages: list[str] = []
+        self.changes = 0
         self.timeout = timedelta(minutes=1)
         self.load_task()
 
@@ -36,6 +41,10 @@ class ReScannerTask:
         self.re_page = re_page
         preprocessed_hash = hash(self.re_page)
         result = {SUCCESS: False, CHANGED: False}
+        if self.MAX_CHANGES is not None and self.changes >= self.MAX_CHANGES:
+            # limit reached, leave the page untouched
+            result[SUCCESS] = True
+            return result
         try:
             self.task()
         except pywikibot.exceptions.MaxlagTimeoutError:
@@ -55,6 +64,7 @@ class ReScannerTask:
             self.processed_pages.append(re_page.lemma)
         if preprocessed_hash != hash(self.re_page):
             result[CHANGED] = True
+            self.changes += 1
         return result
 
     def load_task(self):
