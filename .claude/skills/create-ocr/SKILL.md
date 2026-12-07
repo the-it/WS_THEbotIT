@@ -74,11 +74,16 @@ permission rules reject `$VAR`, globs and `&&` chains.
 # 7  store the browser results (list every result file explicitly)
 .venv/bin/python .claude/skills/create-ocr/scripts/save_coltexts.py .claude_work_dir/ocr_batch_<YYYYMMDD> .claude_work_dir/ocr_batch_<YYYYMMDD>/fetch_js/texts_01.result.json
 .venv/bin/python .claude/skills/create-ocr/scripts/decode_b64_files.py .claude_work_dir/ocr_batch_<YYYYMMDD>/fetch_js/scans_01.result.json .claude_work_dir/ocr_batch_<YYYYMMDD>/scans
+#    (several result files: list them all, the output dir is always the last argument)
 # 8  input check (empty text, blank scan), scan sizes, <=10 balanced chunks, prompts.json
-#    (every chunk runs on sonnet)
+#    (every chunk runs on sonnet). Articles over 16 columns are split into column-range
+#    parts automatically (--max-span N changes it; listed in parts.json).
 .venv/bin/python .claude/skills/create-ocr/scripts/build_chunks.py .claude_work_dir/ocr_batch_<YYYYMMDD>
 # 9  fan-out: one Agent call (subagent_type "ocr-proofreader", model = the entry's "model") per prompts.json entry -> out/
-# 10 move inline {{Seite}} tags onto their own line
+# 9b assemble the split long articles (out/<f>.partNN.* -> out/<f>.wikitext + notes.json); skip if parts.json is empty
+.venv/bin/python .claude/skills/create-ocr/scripts/stitch_parts.py --batch .claude_work_dir/ocr_batch_<YYYYMMDD>
+# 10 normalise agent output: inline {{Seite}} tags onto their own line, hyphens at column breaks
+#    joined (each join is printed: check it on the scan), dropped Nachtrag lead-in ":" restored
 .venv/bin/python .claude/skills/create-ocr/scripts/fix_seite_ownline.py .claude_work_dir/ocr_batch_<YYYYMMDD>
 # 11 check_assembly vs skel_ref/ + ref-block audit + qa_audit content audits + Stammbaum/Stammdaten lists -> check_results.json
 .venv/bin/python .claude/skills/create-ocr/scripts/run_checks.py .claude_work_dir/ocr_batch_<YYYYMMDD>
@@ -92,8 +97,11 @@ permission rules reject `$VAR`, globs and `&&` chains.
 .venv/bin/python .claude/skills/create-ocr/scripts/mark_artikelwunsch.py .claude_work_dir/ocr_batch_<YYYYMMDD>
 ```
 
-`stitch_parts.py <skel> <out> <part1> …` assembles one long article (dozens of columns)
-from body parts proofread by several subagents. Each part covers a contiguous column range.
+`stitch_parts.py --batch <batch>` assembles the long articles that `build_chunks.py` split
+into column-range parts (one subagent prompt entry per part, body text only), merges the
+parts' notes and adds the Anmerkungen block. `stitch_parts.py <skel> <out> <part1> …` does
+the same for hand-built parts. Parts are ordinary entries in `prompts.json`: the 10-subagent
+cap still holds, so a batch with many long articles needs a smaller `--n`.
 `scripts/check_assembly.py` is the per-article structural check that `run_checks.py` wraps.
 
 ## Worklist & scope
@@ -459,7 +467,9 @@ for any articles whose files are missing (idempotent, still within the 10-subage
 
 ## Structural check before saving
 
-Run `fix_seite_ownline.py <batch>` first: subagents often leave `{{Seite}}` tags inline. Then
+Run `stitch_parts.py --batch <batch>` (if parts.json lists any) and `fix_seite_ownline.py <batch>`
+first: subagents often leave `{{Seite}}` tags inline, split words at column breaks and drop the
+Nachtrag lead-in ":". Then
 run `run_checks.py <batch>`. It runs `scripts/check_assembly.py <skel_ref/…> <out/…>` for
 **every** article against the clean snapshot. It also audits the `<references />` placement
 and lists Stammbaum-flagged articles. Pass an expected plate-line FAIL with `--allow-fail`.

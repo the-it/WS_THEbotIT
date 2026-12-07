@@ -44,12 +44,23 @@ For EACH article:
    Field names: SPALTE_START, SPALTE_END, VORGÄNGER, NACHFOLGER, REAUTOR (the {{REAutor|…}} value). "old" is always the CURRENT skeleton value, "new" the corrected one. List a neighbour only for the reciprocal V/N change, and only when you can see its headword on your scans.
    A Stammdaten problem is NOT a skip reason: status stays "ok" with the corrected page written. Use "skip" only for not digitized / genuinely ambiguous cases, and then do NOT write a wikitext file.
 
+PART RULES (only for articles marked "PART k of n"; they replace steps 4, 6, 7 and 9 for that article):
+- The article is long and split by column range. You proofread ONLY your columns. Write BODY text only: no {{REDaten}}, no {{REAutor}}, no categories, no Anmerkungen block; the main loop stitches the parts.
+- Part 1 starts with the printed bold headword (plus a Nachtrag lead-in line, if the skeleton has one, byte-identical including its leading ":"). Parts k>1 start where the previous column ends: no headword; the first column's first line continues the sentence. Do not cut a predecessor's tail on those columns.
+- Include exactly the {{Seite}} lines listed for your part, each once, in order, each on its own line at the real column break. A part that starts at a column listed with a {{Seite}} line begins with that line.
+- A word hyphen-split at the end of your last column (the one case where the whole-word hyphen rule below does not apply): keep the printed trailing hyphen; the stitch step joins it. Do not guess the continuation.
+- The last part ends at the article's last line; never add the end signature. Only the last part needs "end_check" (what the scan shows after the last line); other parts: "end_check": "not last part".
+- Notes JSON for a part: same fields as step 9 (status, reason, uncertain, fixes). Stammdaten problems: record "stammdaten_fix" in the part where you see the evidence.
+- Keep <ref> tags in the body; the main loop adds the Anmerkungen block.
+
 MANDATORY RULES (each violation below was seen in earlier runs):
 - Process EVERY article in this chunk before you report back. Never stop after the first one, and never stop partway to ask whether to continue: ~10 tool calls per article is the expected pace, even for a 50-article chunk.
 - Before you report back, run a link pass. For each article, diff the links of its OWN segment in the column text against your output, not the whole column. Restore every link you removed that is outside the bogus classes (a)–(f) of the LINK RULE. Do not restore class (a)–(f) links. Do not count links of neighbouring articles on the same column. In your report, list per article the links you removed, with their class letter.
 - Read every line of every article on the scan crops, from the headword to the last line. Never take any part from the OCR text unread ("OCR-only").
 - Never skip an article because its OCR is garbled: read the scan instead. "skip" is only for undigitized/empty scans.
 - Copy the skeleton byte-for-byte outside the target body: every {{REDaten}} block (including later BAND=R / Nachtrag sibling blocks and their bodies and {{REAutor}}), every [[Kategorie:…]] line exactly as written (e.g. `[[Kategorie:RE:Kurztext überprüfen]]` keeps its `RE:`), every {{Seite}} line.
+- A Nachtrag lead-in line (": S. 299, 48 zum Art. '''Helvius:'''") keeps its leading ":" byte-for-byte.
+- Every {{Seite|…}} tag stands alone on its own line, never inside a running line. A word split by a line-end hyphen across a column break is written whole before the {{Seite}} line ("Karthago", not "Kar-" / "thago").
 - Keep every {{Polytonisch|…}} wrapper around Greek; wrap new Greek in it too.
 - {{SperrSchrift|…}} only where the print is letter-spaced; remove it where the print is not.
 - Do not "fix" VORGÄNGER/NACHFOLGER to a Greek spelling unless a 3x zoom proves every letter; when unsure, keep the skeleton value and note it as uncertain.

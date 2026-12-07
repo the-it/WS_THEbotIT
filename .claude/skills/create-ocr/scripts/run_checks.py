@@ -35,7 +35,8 @@ CHECK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "check_assembly
 def ref_audit(text: str) -> str:
     if "<ref" not in text.replace("<references", ""):
         return ""
-    refs = text.rfind("<references")
+    # a page-level {{references|TIT|WS}} (kept from the skeleton) counts as a block
+    refs = max(text.rfind("<references"), text.rfind("{{references"))
     if refs < 0:
         return "has <ref> but no <references /> block"
     # multi-block pages: the block holding the first <ref> must be followed by the
