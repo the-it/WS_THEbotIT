@@ -3,6 +3,7 @@ from datetime import date, datetime
 from pywikibot import Site
 from pywikibot.site import BaseSite
 
+from service.ws_re.register.repo import DataRepo
 from service.ws_re.register.statistic.base import past_years, statistic_volume_names
 from service.ws_re.register.statistic.chart import HistoryCharts
 from service.ws_re.register.statistic.picture import ProofReadPicture
@@ -12,6 +13,8 @@ from tools.bots.cloud_bot import CloudBot
 class ReStatistic(CloudBot):
     def task(self) -> bool:
         assert self.wiki is not None
+        # the statistic is built from the register data, make sure it is up to date before anything is printed
+        DataRepo(update_repo=True)
         today = datetime.now().date()
         commons = Site(code="commons", fam="commons", user="THEbotIT")
         # the picture of a past year shows the state at its end, the one of the current year the state of today.

@@ -10,6 +10,7 @@ class TestReStatistic:
     def test_task_updates_picture_and_chart(self):
         bot = mock.MagicMock()
         with (
+            mock.patch("service.ws_re.register.statistic.bot.DataRepo") as repo_mock,
             mock.patch("service.ws_re.register.statistic.bot.ProofReadPicture") as picture_mock,
             mock.patch("service.ws_re.register.statistic.bot.datetime") as datetime_mock,
             mock.patch("service.ws_re.register.statistic.bot.Site") as site_mock,
@@ -18,6 +19,8 @@ class TestReStatistic:
         ):
             datetime_mock.now.return_value.date.return_value = date(2025, 11, 7)
             compare(True, ReStatistic.task(bot))
+        # the register data is pulled before anything is printed
+        repo_mock.assert_called_once_with(update_repo=True)
         # a picture of the end of every year since the first one (2025 isn't past yet), the picture of the current year
         # and the charts show the same day
         compare(
