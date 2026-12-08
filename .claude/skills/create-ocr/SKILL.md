@@ -204,6 +204,16 @@ then continue with the shortest-first PetScan selection to fill out the batch si
    2016). `{{REAutor|OFF}}` (no author) is always free. An unknown author, or one with neither life
    date, leaves the category unexplained and `legal_guard.py` drops the page. Skip & report if no
    block passes.
+   **Decide the free status yourself, with the registry objects — do not hold an article and
+   do not ask the user.** Whenever a scan shows a signature that is not the skeleton's
+   (author-changing `REAutor` fix, a second signature on an addendum, an unfamiliar name), run
+   `scripts/check_author_free.py "<BAND>" "<signature>" …`. It resolves each printed
+   signature with `Authors.get_author_by_mapping` and prints `year_public_domain` and a
+   FREE / PROTECTED / UNKNOWN verdict. All FREE → proceed (apply the Stammdaten fix, then the
+   OCR edit). Any PROTECTED or UNKNOWN → hold the article in `hold/` and report the author and
+   year; the user decides (e.g. `KEINE_SCHÖPFUNGSHÖHE=ON` for a short addendum, as for
+   Phylomache / van der Kolf, free from 2027). Never set `KEINE_SCHÖPFUNGSHÖHE=ON` on your own.
+   For an article with two signatures, every printed signature counts.
 5. `VERWEIS=ON` articles are fine (tiny bodies like `'''2) s. Turba.'''`).
 6. **eLexikon source exists:** some lemmas' columns have neither OCR text nor scan on
    eLexikon (empty per-column text, no PNG, and the 4-column spread fails too). Skip them
@@ -267,10 +277,6 @@ blobs never enter your context:
   are still missing.
 - eLexikon serves a ~1 KB blank placeholder PNG for some single columns. `build_chunks.py`
   holds such articles back in `not_ready.json`. Fetch the 4-column spread for them instead.
-- **Keep the Mac awake.** Unattended runs stall when macOS idles: browser fetches and
-  `browser_wait_for` run up to 10× slow, and a long `browser_evaluate` can hit the MCP idle
-  timeout (batch 2026-10-03 lost ~2 h). Start `caffeinate -dimsu -t 43200` with
-  `run_in_background` at batch start and stop it at the end.
 - PetScan sometimes times out (300 s) or answers 502. Then build `titles.txt` from the
   previous batch's dump with `petscan_titles.py <titles.txt> --json <old batch>/petscan_<bucket>.json
   --limit N` (one bucket dump per call; merge the outputs). Take a larger N (e.g. 1200),
