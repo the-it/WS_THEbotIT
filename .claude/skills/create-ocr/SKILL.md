@@ -277,6 +277,12 @@ blobs never enter your context:
   are still missing.
 - eLexikon serves a ~1 KB blank placeholder PNG for some single columns. `build_chunks.py`
   holds such articles back in `not_ready.json`. Fetch the 4-column spread for them instead.
+- **Keep the Mac awake, but only briefly.** Unattended runs stall when macOS idles: browser
+  fetches and `browser_wait_for` run up to 10× slow, and a long `browser_evaluate` can hit the
+  MCP idle timeout (batch 2026-10-03 lost ~2 h). Start `caffeinate -dimsu -t 1800` with
+  `run_in_background` right before a browser fetch phase (texts, scans). It ends itself after
+  30 minutes, so the laptop can sleep again afterwards. Start it again before the next fetch
+  phase if needed; do not run it for the whole batch.
 - PetScan sometimes times out (300 s) or answers 502. Then build `titles.txt` from the
   previous batch's dump with `petscan_titles.py <titles.txt> --json <old batch>/petscan_<bucket>.json
   --limit N` (one bucket dump per call; merge the outputs). Take a larger N (e.g. 1200),
