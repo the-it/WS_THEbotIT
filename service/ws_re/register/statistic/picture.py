@@ -1,4 +1,5 @@
 import tempfile
+from collections.abc import Sequence
 from datetime import date, datetime
 from pathlib import Path
 
@@ -50,7 +51,7 @@ VOLUME_PICTURE_RATIO = 2038 / 2352
 
 # label of the line, first column of the line, colors of the articles of every column of the line,
 # None for a column that is not part of the volume (blank, drawn in the background color)
-Row = tuple[str, int, list[list[Color] | None]]
+Row = tuple[str, int, Sequence[list[Color] | None]]
 
 
 class ProofReadPicture:
@@ -194,7 +195,7 @@ class ProofReadPicture:
             length = volume.end_column - volume.start_column + 1
             articles = self._build_row_articles(lemmas, volume.start_column, length)
             blank = volume.start_column % COLUMN_GRID_INTERVAL
-            padded: list[list[Color] | None] = [None] * blank + articles
+            padded: list[list[Color] | None] = [*([None] * blank), *articles]
             first_column = volume.start_column - blank
             rows: list[Row] = [
                 (
