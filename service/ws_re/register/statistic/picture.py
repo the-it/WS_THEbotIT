@@ -1,4 +1,5 @@
 import tempfile
+from collections.abc import Sequence
 from datetime import date, datetime
 from pathlib import Path
 
@@ -48,8 +49,9 @@ COLOR_TEXT = (0, 0, 0)
 # width / height of the picture of a single volume, the ratio of the picture of all volumes
 VOLUME_PICTURE_RATIO = 2038 / 2352
 
-# label of the line, first column of the line, colors of the articles of every column of the line
-Row = tuple[str, int, list[list[Color]]]
+# label of the line, first column of the line, colors of the articles of every column of the line,
+# None for a column that is not part of the volume (blank, drawn in the background color)
+Row = tuple[str, int, Sequence[list[Color] | None]]
 
 
 class ProofReadPicture:
@@ -180,8 +182,9 @@ class ProofReadPicture:
     def create_volume(self, volume_name: str, output_path: Path) -> None:
         """
         Picture of a single volume. The line of the volume is broken into lines of COLUMN_GRID_INTERVAL columns on top of
-        each other, starting with the first column of the volume. Every line is labeled with its first column, there are
-        no gridlines. The columns are widened, so the picture gets the ratio of the picture of all volumes
+        each other. The lines start at full multiples of COLUMN_GRID_INTERVAL, the columns of the first line before the
+        first column of the volume stay blank (white). Every line is labeled with its first column, there are no
+        gridlines. The columns are widened, so the picture gets the ratio of the picture of all volumes
         (VOLUME_PICTURE_RATIO).
         """
         for volume, lemmas in load_volume_lemmas(self.registers):
@@ -191,13 +194,16 @@ class ProofReadPicture:
                 raise ValueError(f"The columns of {volume_name} are unknown.")
             length = volume.end_column - volume.start_column + 1
             articles = self._build_row_articles(lemmas, volume.start_column, length)
+            blank = volume.start_column % COLUMN_GRID_INTERVAL
+            padded: list[list[Color] | None] = [*([None] * blank), *articles]
+            first_column = volume.start_column - blank
             rows: list[Row] = [
                 (
-                    str(volume.start_column + offset),
-                    volume.start_column + offset,
-                    articles[offset : offset + COLUMN_GRID_INTERVAL],
+                    str(first_column + offset),
+                    first_column + offset,
+                    padded[offset : offset + COLUMN_GRID_INTERVAL],
                 )
-                for offset in range(0, length, COLUMN_GRID_INTERVAL)
+                for offset in range(0, len(padded), COLUMN_GRID_INTERVAL)
             ]
             height = len(rows) * (HEADER_HEIGHT + LINE_HEIGHT)
             column_width = max(1, round((VOLUME_PICTURE_RATIO * height - LABEL_WIDTH) / COLUMN_GRID_INTERVAL))
@@ -229,6 +235,9 @@ class ProofReadPicture:
             bar_offset = 0
             gridline_positions: list[tuple[int, int]] = []
             for col_idx, article_colors in enumerate(articles_per_column):
+                if article_colors is None:
+                    bar_offset += column_width
+                    continue
                 c = start_column + col_idx
                 if gridlines and col_idx > 0 and c % COLUMN_GRID_INTERVAL == 0:
                     gridline_positions.append((c, bar_offset))

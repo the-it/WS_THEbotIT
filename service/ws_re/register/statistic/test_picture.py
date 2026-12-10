@@ -343,8 +343,8 @@ class TestCreatePicture(BaseTestRegister):
                     compare("PNG", image.format)
                     compare((LABEL_WIDTH + 10, HEADER_HEIGHT + LINE_HEIGHT), image.size)
 
-    def _create_volume(self, end_column: str, volume_name: str = "I,1") -> Image.Image:
-        volume = Volume(name="I,1", year=1893, data_item="Q1", start_column="1", end_column=end_column)
+    def _create_volume(self, end_column: str, volume_name: str = "I,1", start_column: str = "1") -> Image.Image:
+        volume = Volume(name="I,1", year=1893, data_item="Q1", start_column=start_column, end_column=end_column)
         with mock.patch("service.ws_re.register.registers.Volumes") as volumes_mock:
             volumes_mock.return_value.all_volumes = [volume]
             with tempfile.TemporaryDirectory() as tmp_dir:
@@ -361,9 +361,16 @@ class TestCreatePicture(BaseTestRegister):
         # the first line is complete, there is no gridline gap before column 50
         compare(COLOR_BLACK, image.getpixel((LABEL_WIDTH + 49, HEADER_HEIGHT)))
 
+    def test_volume_lines_start_at_full_fifties(self):
+        # columns 23-120: the first line starts at 0, its first 23 columns are blank (white)
+        image = self._create_volume("120", start_column="23")
+        compare((LABEL_WIDTH + 50, 3 * (HEADER_HEIGHT + LINE_HEIGHT)), image.size)
+        compare(COLOR_WHITE, image.getpixel((LABEL_WIDTH + 22, HEADER_HEIGHT)))
+        compare(COLOR_BLACK, image.getpixel((LABEL_WIDTH + 23, HEADER_HEIGHT)))
+
     def test_volume_columns_are_widened_to_the_ratio(self):
-        # 26 lines, columns 1-1300. The columns are 11 pixels wide to get the ratio of the picture of all volumes.
-        image = self._create_volume("1300")
+        # 26 lines, columns 1-1299 (line 1 starts at 0). The columns are 11 pixels wide to get the ratio of the picture of all volumes.
+        image = self._create_volume("1299")
         compare((LABEL_WIDTH + 50 * 11, 26 * (HEADER_HEIGHT + LINE_HEIGHT)), image.size)
         compare(0.87, round(image.size[0] / image.size[1], 2))
 
