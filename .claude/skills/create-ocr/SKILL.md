@@ -338,6 +338,15 @@ tables into the *preceding* article), the four placement patterns that mirror th
 `{{Stammbaum}}` row/connector syntax, plate `{{Seite}}` lines with Commons file names, and the
 one expected `check_assembly.py` failure such a line causes.
 
+**Do it in the same run, without asking.** An article flagged `stammbaum` is not held, not
+reported as "needs the re-stammbaum skill", and the user is not asked for permission to use
+it. After `run_checks.py`, load `re-stammbaum` and work every flagged article right away:
+fetch the 4-column spread if the single PNG cuts the tree off, write the `{{Stammbaum}}`
+rows, add the tree to `out/<lemma>.wikitext`, re-run `run_checks.py` (pass an expected
+plate-line FAIL with `--allow-fail`), and save it in the normal edit pass. Report the tree in
+the final report like any other fix. Only a tree whose ownership stays ambiguous after the
+Makartatos check (see the skill) is held and reported.
+
 ## Proofread word-by-word against the scans
 
 The target state is *unkorrigiert*, but the user wants a **full proofread** while
@@ -450,7 +459,8 @@ the `re-stammbaum` skill requires. Tell subagents: if the column text or scan sh
 genealogical tree, transcribe the surrounding prose normally, leave the tree out of
 `<lemma>.wikitext`, and record it in the notes as
 `stammbaum: {columns: [...], printed_under: "<headword on the scan>", points_at_it: "<the sentence that references it>"}`.
-The main loop then works `re-stammbaum` for each flagged article.
+The main loop then works `re-stammbaum` for each flagged article, in the same run and
+without asking the user (see "Genealogical Stammtafeln").
 
 Subagents die on transient API errors; the output files are the source of truth — re-spawn
 for any articles whose files are missing (idempotent, still within the 10-subagent cap):
