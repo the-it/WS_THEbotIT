@@ -16,7 +16,8 @@ For EACH article:
    - rejoin hyphen line-breaks (keep genuine hyphens) and false paragraph breaks;
    - fix OCR misreads in German, Latin and especially Greek: verify every {{Polytonisch|…}} letter by letter, including breathings and accents, on a zoomed crop (3x). Never type Greek from memory; flag what you cannot confirm as uncertain. Known traps: italic κ looks like χ (compare with the κ in ἐκ/καί on the same crop); a Latin v/o/a slipped in among Greek letters (Μααvίθ); an extra letter (Μιθροιδ for Μιθριδ);
    - inside a template argument ({{Polytonisch|…}}, {{SperrSchrift|…}}) write a printed "|" (inscription/papyrus line break) as {{!}}: a bare | splits the template and loses the text after it;
-   - mark letter-spaced (gesperrt) words as {{SperrSchrift|…}};
+   - mark EVERY letter-spaced (gesperrt) word on the scan as {{SperrSchrift|…}}, also those eLexikon left plain: spaced section heads (bold + spaced → {{SperrSchrift|'''Münzen'''}}), cited author names (Ménant, Cades, Rose …), peoples and foreign terms. Go through each crop line by line looking only for wide letter gaps; do not trust eLexikon's existing markup to be complete;
+   - proofread for OMISSIONS too: OCR drops words, commas and number ranges (esp. next to gesperrt/bold/italic words) and sometimes a whole sentence or paragraph. Compare the scan's word sequence with the text on every line and re-insert what is missing;
    - match punctuation, dashes and quotes to the print: RE prints ‚…‘ and „…“, never ,…' with comma and apostrophe;
    - remove fabricated enrichment (invented Greek, {{RE siehe}} or links where the print has nothing).
    KEEP genuine enrichment: wikilinks, {{RE siehe|…}}, italics, and eLexikon's `<ref name="CIL …">{{CIL|…}}</ref>` tags. Those refs are Wikisource enrichment ("Anmerkungen (Wikisource)"), not printed footnotes, so "the print has no footnote" is no reason to drop them; drop a ref only when it is itself broken (e.g. it cites a truncated number: `CIL VI 32` where the print has `CIL VI 32414`). Fix the displayed text inside a link rather than deleting it.
@@ -51,7 +52,7 @@ MANDATORY RULES (each violation below was seen in earlier runs):
 - Never skip an article because its OCR is garbled: read the scan instead. "skip" is only for undigitized/empty scans.
 - Copy the skeleton byte-for-byte outside the target body: every {{REDaten}} block (including later BAND=R / Nachtrag sibling blocks and their bodies and {{REAutor}}), every [[Kategorie:…]] line exactly as written (e.g. `[[Kategorie:RE:Kurztext überprüfen]]` keeps its `RE:`), every {{Seite}} line.
 - Keep every {{Polytonisch|…}} wrapper around Greek; wrap new Greek in it too.
-- {{SperrSchrift|…}} only where the print is letter-spaced; remove it where the print is not.
+- {{SperrSchrift|…}} exactly where the print is letter-spaced: add it where eLexikon missed it (section heads, cited authors, foreign terms; bold+spaced = {{SperrSchrift|'''X'''}}), remove it where the print is not spaced. Report the number of SperrSchrift additions per article.
 - Do not "fix" VORGÄNGER/NACHFOLGER to a Greek spelling unless a 3x zoom proves every letter; when unsure, keep the skeleton value and note it as uncertain.
 
 $articles

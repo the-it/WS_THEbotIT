@@ -355,16 +355,38 @@ Systematic OCR artifacts, all seen in real output — hunt for each:
 - **Hyphen line-breaks kept:** `Na-menb.`, `Germanen-stamm`, `Tam-fana` → rejoin per the
   scan (keep genuine hyphens).
 - **False paragraph breaks** (blank line where the print runs on) → rejoin. Real
-  paragraph breaks are rare in RE; long articles may have bold section heads — render
-  those as `{{Überschrift|…}}` like corrected articles do.
+  paragraph breaks are rare in RE; long articles may have section heads — render
+  those as the print shows them (see the gesperrt rule below: gemmen-style heads are
+  `{{SperrSchrift|'''Münzen'''}}`, not plain text and not `{{Überschrift}}`).
 - **Misreads**, Latin and especially Greek: `Reailex,`→`Reallex.`, `eich`→`sich`,
   `Genn.`→`Germ.`, `85fL`→`85ff.`, `Strab»`→`Strab.`. Verify every `{{Polytonisch|…}}`
   **letter by letter including breathings/accents** on a zoomed crop — OCR Greek is
   unreliable (`ὀάλπιγξ` where the print has `σάλπιγξ`), and Roman numerals get misread as
   Greek (`{{Polytonisch|CXIλΧΠ}}` for a printed `CXLVII`). A misspelled Greek word is a
   real error someone else has to find later — don't type Greek from memory.
-- **Letter-spaced (gesperrt) names left raw:** `C a r t n e y`, `Bruss-k e r n` →
-  `{{SperrSchrift|McCartney}}`-style per the scan, matching how eLexikon marks the others.
+- **Letter-spaced (gesperrt) words left unmarked — the most frequent proofreader miss**
+  (RE:Gemmen: 23 of ~40 corrections by the human proofreader). eLexikon marks only SOME
+  gesperrt words; the agents then copied that and never checked the rest. Wrap EVERY
+  gesperrt word the scan shows, not only the ones eLexikon already wrapped:
+  - spaced section/topic heads inside the article (`Münzen`, `Orient`, `Technik`, `Quellen`,
+    `Steinbücher`, `Literatur`, `Darstellungen`, `antiken Namen`): print is gesperrt AND
+    bold → `{{SperrSchrift|'''Münzen'''}}`; the surrounding sentence stays plain;
+  - cited authors and people (`Ménant`, `Cades`, `Rose`, `Büsching`, `Volmar`, `Corsi`,
+    `de Mély`, `Schrauf`, also inside a link: `[[Adolf Furtwängler|{{SperrSchrift|Furtwängler}}]]`);
+  - peoples/foreign terms printed spaced (`Cheta`, `bouterolle`, `Intagli`, `Assyrien`).
+  Bold-only (not spaced) is `'''…'''` alone. Decide per word on a 3x crop: spaced letters =
+  wide gaps between letters, not just bold or italic. `C a r t n e y`, `Bruss-k e r n` →
+  `{{SperrSchrift|McCartney}}`; a spaced word broken by a line-break hyphen → wrap both
+  halves or the whole rejoined word per the scan.
+- **Words, commas and ranges dropped by eLexikon** (RE:Gemmen: `Porphyr{,} Bergkristall`,
+  `Taf. I {1–3}`, `{reihenweise}`, `engrav. {gems}`, `{Alexandrion}`, `''{gemmae}''`,
+  `''iaspis {aërizusa}''`, even a whole sentence run `Ungleich größer ist die Zahl der
+  Intagli …` and a whole paragraph `Die folgenden Halbedelsteine …`). OCR cuts at spaced or
+  bold words and at italics. Proofread for OMISSIONS, not only misreads: for each line
+  compare the scan's word sequence with the text, and after every gesperrt/bold/italic word
+  re-check that the words right before and after it survive. Broken link targets
+  (`[[RE:Antiphilos 6#Seite_…]]` split by a stray space, `[[RE:Iulius 154|…]]` unwrapped)
+  are fixed from the link syntax, not dropped.
 - Punctuation: `,low quotes‘`, dashes, `»«` — match the print.
 
 **Keep the enrichment.** The `[[…|…]]` links, `{{RE siehe|…}}`, `#Seite_…` anchors and
