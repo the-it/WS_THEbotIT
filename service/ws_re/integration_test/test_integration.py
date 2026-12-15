@@ -97,6 +97,7 @@ class TestIntegrationRegister(parent_class):
         ("Pibechis", "XX,1"),
         ("Valeria", "VIII A,1"),
         ("Victor 69", "S XV"),
+        ("Lucillus 1", "XIII,2")
     }
 
     def test_previous_double_lemmas(self):
