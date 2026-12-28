@@ -57,6 +57,12 @@ class TestUpdate(BaseTestRegister):
         self._update(APIError("fileexists-no-change", "The upload is an exact duplicate"))
         self.logger.info.assert_called_with("Pauly-Wissowa stats overview 2026.png is up to date.")
 
+    def test_redirect_to_identical_picture_is_skipped(self):
+        self._update(APIError("fileexists-shared-forbidden", "A file with this name already exists"))
+        self.logger.warning.assert_called_with(
+            "Pauly-Wissowa stats overview 2026.png is a redirect to an identical picture, skip the upload."
+        )
+
     def test_uploads_the_picture_of_a_volume(self):
         with (
             mock.patch.object(self.picture, "create_volume") as create_mock,
