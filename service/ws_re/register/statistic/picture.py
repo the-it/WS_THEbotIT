@@ -98,9 +98,14 @@ class ProofReadPicture:
             file_page.upload(str(output_path), comment=SUMMARY, text=FILE_DESCRIPTION, ignore_warnings=True)
         except APIError as error:
             # the API refuses an upload identical to the current version, the picture is up to date then
-            if error.code != "fileexists-no-change":
+            if error.code == "fileexists-no-change":
+                self.logger.info(f"{file_name} is up to date.")
+            elif error.code == "fileexists-shared-forbidden":
+                # Commons admins delete a picture identical to another one (e.g. two completely proof read volumes
+                # with the same columns) and leave a redirect to the duplicate, that can't be uploaded over.
+                self.logger.warning(f"{file_name} is a redirect to an identical picture, skip the upload.")
+            else:
                 raise
-            self.logger.info(f"{file_name} is up to date.")
 
     @staticmethod
     def _public_domain_year(lemma: Lemma) -> int:
