@@ -95,6 +95,8 @@ permission rules reject `$VAR`, globs and `&&` chains.
 .venv/bin/python .claude/skills/create-ocr/scripts/apply_edits.py .claude_work_dir/ocr_batch_<YYYYMMDD>
 # 13 Artikelwunsch "OCR erstellt" marks in one edit: dry run first, then with --save
 .venv/bin/python .claude/skills/create-ocr/scripts/mark_artikelwunsch.py .claude_work_dir/ocr_batch_<YYYYMMDD>
+# 14 always last, right before the report: cost in USD per 1000 bytes written
+.venv/bin/python .claude/skills/create-ocr/scripts/cost_report.py .claude_work_dir/ocr_batch_<YYYYMMDD>
 ```
 
 `stitch_parts.py --batch <batch>` assembles the long articles that `build_chunks.py` split
@@ -613,6 +615,14 @@ user a written report — a table
 `lemma | columns | fixes (line-nrs/hyphens/misreads) | uncertainties | status` plus the
 skipped articles with reasons. List every Stammdaten fix you saved (lemma, field, old → new,
 scan evidence) prominently, including neighbour V/N changes.
+
+**Always end the report with the cost per 1000 bytes written.** Run `cost_report.py <batch>` as
+the last step and give its `COST PER 1000 BYTES` value, the total and the split by main loop,
+subagents and advisor. The value is based on API list prices and on the bytes added to the saved
+articles (`out/` minus `skel_ref/`). If the script stops with `no price for <model>`, look up the
+list price, add it to `PRICES` in the script and run it again; never estimate the number. If a
+batch ran over several sessions, run it once per session with `--session <id>` and add up the
+totals before dividing by the bytes.
 
 ## Gotchas
 
